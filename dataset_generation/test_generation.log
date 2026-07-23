@@ -1,0 +1,79 @@
+GENERATING TRAIN AND TEST DATASETS
+================================================================================
+Dataset type: COMBINED
+Target sizes: Train=200,000, Test=10,000
+Max normal percentage: 5.0%
+Min samples per diagnosis: 1
+
+Note: Creating combined dataset with samples from both MIMIC and MHI
+
+============================================================
+PROCESSING TEST DATASET
+Dataset type: COMBINED
+  MIMIC samples: 5000
+  MHI samples: 5000
+============================================================
+
+1. Loading test dataset...
+   Input: /media/data1/datasets/ECG_Tokenizer/parquets/test/mimic_mhi_psa_test_updated.parquet
+   Loaded 416467 records
+   Columns: ['waveform_path_psa', 'report', 'Sinusal', 'Regular', 'Monomorph', 'QS complex in V1-V2-V3', 'R complex in V5-V6', 'T wave inversion (inferior - II, III, aVF)', 'Left bundle branch block', 'RaVL > 11 mm']...
+
+2. Processing COMBINED dataset...
+
+   Loading MIMIC-IV demographic data...
+     Found 157234 MIMIC-IV records
+
+   Loading MHI demographic data (1.7M rows, this may take a moment)...
+     Found 259233 MHI records
+
+   Total combined records: 416467
+   Dataset distribution:
+dataset_source
+mhi         259233
+mimic-iv    157234
+Name: count, dtype: int64
+   gender: 416467/416467 (100.0%)
+   age_at_ecg: 168081/416467 (40.4%)
+   rr_interval: 416467/416467 (100.0%)
+
+2a. Generating ecg_type column based on pathological/limit classifications...
+   ECG type distribution:
+     pathological: 254798 (61.2%)
+     normal: 129689 (31.1%)
+     borderline: 31980 (7.7%)
+
+3. Selecting ECGs for combined dataset...
+
+   MIMIC-IV: Target ~909 ECGs for ~5000 questions
+     Available in mimic-iv: 97416 pathological, 15590 borderline, 44228 normal
+     Max normal allowed: 45 (5.0%)
+     Sampled 909 ECGs from mimic-iv:
+       pathological: 745 (82.0%)
+       borderline: 119 (13.1%)
+       normal: 45 (5.0%)
+
+   MHI: Target ~909 ECGs for ~5000 questions
+   Applying stratified sampling for MHI special questions...
+     AFib risk: 113 high risk, 113 low risk
+     SHD: 113 abnormal, 113 normal
+     ACS: 56 acute, 170 non-acute
+     LVEF: 227 samples (natural distribution)
+     Sampled 903 ECGs from mhi with stratified sampling:
+       pathological: 637 (70.5%)
+       normal: 215 (23.8%)
+       borderline: 51 (5.6%)
+       AFib high risk: 234 (25.9%)
+       Abnormal SHD: 323 (35.8%)
+       Acute ACS: 57 (6.3%)
+
+   Total ECGs selected: 1812
+   Dataset distribution:
+dataset_source
+mimic-iv    909
+mhi         903
+Name: count, dtype: int64
+
+4. Generating prompts...
+   Max prompts per ECG: 10
+   Generating prompts:   0%|          | 0/1812 [00:00<?, ?it/s]   Generating prompts:   1%|          | 15/1812 [00:00<00:12, 142.63it/s]   Generating prompts:   2%|▏         | 30/1812 [00:00<00:12, 137.35it/s]   Generating prompts:   2%|▏         | 44/1812 [00:00<00:12, 137.62it/s]   Generating prompts:   3%|▎         | 59/1812 [00:00<00:12, 141.32it/s]   Generating prompts:   4%|▍         | 74/1812 [00:00<00:12, 143.59it/s]   Generating prompts:   5%|▍         | 89/1812 [00:00<00:12, 143.15it/s]   Generating prompts:   6%|▌         | 105/1812 [00:00<00:11, 146.71it/s]   Generating prompts:   7%|▋         | 121/1812 [00:00<00:11, 148.33it/s]   Generating prompts:   8%|▊         | 136/1812 [00:00<00:11, 146.81it/s]   Generating prompts:   8%|▊         | 152/1812 [00:01<00:11, 147.77it/s]   Generating prompts:   9%|▉         | 167/1812 [00:01<00:11, 145.91it/s]   Generating prompts:  10%|█         | 182/1812 [00:01<00:11, 145.81it/s]   Generating prompts:  11%|█         | 199/1812 [00:01<00:10, 151.33it/s]   Generating prompts:  12%|█▏        | 217/1812 [00:01<00:10, 156.54it/s]   Generating prompts:  13%|█▎        | 233/1812 [00:01<00:10, 151.75it/s]   Generating prompts:  14%|█▍        | 250/1812 [00:01<00:10, 155.15it/s]   Generating prompts:  15%|█▍        | 266/1812 [00:01<00:09, 155.80it/s]   Generating prompts:  16%|█▌        | 282/1812 [00:01<00:10, 151.13it/s]   Generating prompts:  16%|█▋        | 298/1812 [00:02<00:09, 152.69it/s]   Generating prompts:  17%|█▋        | 315/1812 [00:02<00:09, 154.61it/s]   Generating prompts:  18%|█▊        | 331/1812 [00:02<00:09, 152.24it/s]   Generating prompts:  19%|█▉        | 347/1812 [00:02<00:10, 140.79it/s]   Generating prompts:  20%|██        | 363/1812 [00:02<00:09, 145.51it/s]   Generating prompts:  21%|██        | 381/1812 [00:02<00:09, 153.87it/s]   Generating prompts:  22%|██▏       | 399/1812 [00:02<00:08, 158.91it/s]   Generating prompts:  23%|██▎       | 417/1812 [00:02<00:08, 162.36it/s]   Generating prompts:  24%|██▍       | 434/1812 [00:02<00:08, 154.68it/s]   Generating prompts:  25%|██▍       | 450/1812 [00:02<00:08, 152.95it/s]   Generating prompts:  26%|██▌       | 466/1812 [00:03<00:08, 150.83it/s]   Generating prompts:  27%|██▋       | 483/1812 [00:03<00:08, 153.57it/s]   Generating prompts:  28%|██▊       | 499/1812 [00:03<00:08, 154.87it/s]   Generating prompts:  29%|██▊       | 517/1812 [00:03<00:08, 159.25it/s]   Generating prompts:  29%|██▉       | 534/1812 [00:03<00:08, 159.21it/s]   Generating prompts:  30%|███       | 552/1812 [00:03<00:07, 162.91it/s]   Generating prompts:  31%|███▏      | 569/1812 [00:03<00:07, 161.45it/s]   Generating prompts:  32%|███▏      | 586/1812 [00:03<00:07, 161.63it/s]

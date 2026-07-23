@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# Secrets / env
+.env
+.env.*
+*.key
+
+# OS / editor
+.DS_Store
+*.swp

@@ -266,7 +266,15 @@ class ECGAnswerGenerator:
         report = self.column_mapper.get_value(row, 'report', default=None)
         if report is not None and str(report).strip():
             report = str(report).strip()
-            if include_hr and heart_rate and heart_rate > 0:
+            # Do not splice a measured HR that visibly contradicts a rate word already in the
+            # report (e.g. "sinus bradycardia" next to "(HR: 66 bpm)") — keeps the GT internally
+            # consistent rather than pairing a bradycardia/tachycardia statement with a conflicting rate.
+            _rl = report.lower()
+            _rate_conflict = (
+                (('bradycard' in _rl) and heart_rate and heart_rate >= 65) or
+                (('tachycard' in _rl) and heart_rate and heart_rate < 100)
+            )
+            if include_hr and heart_rate and heart_rate > 0 and not _rate_conflict:
                 # Check if report already contains heart rate info
                 if 'HR:' not in report and 'heart rate' not in report.lower():
                     # Find the first semicolon or end of first statement to insert HR
@@ -2295,18 +2303,11 @@ class ECGAnswerGenerator:
         if shd_val < 1:
             return "No - no structural heart disease detected on echocardiography"
 
-        # Present: list the specific conditions when the component labels are joined.
-        conditions = []
-        for col, phrase in self.SHD_COMPONENTS:
-            if col in row.index:
-                v = row.get(col)
-                try:
-                    if pd.notna(v) and float(v) >= 1:
-                        conditions.append(phrase)
-                except (ValueError, TypeError):
-                    pass
-        if conditions:
-            return "Yes - structural heart disease; " + "; ".join(conditions)
+        # Reverted to binary Yes/No (2026-07-25): the SHD eval/test ground truth is
+        # binary, so typed answers (enumerating conditions) created a train/test
+        # mismatch — the model learned the typed form and was penalized against the
+        # binary test. Emit the binary form to match the test. (The per-condition
+        # enumeration via self.SHD_COMPONENTS is intentionally no longer used here.)
         return "Yes - structural heart disease is present based on echocardiography"
     
     def generate_lvef_answer(self, row: pd.Series) -> str:
@@ -2549,7 +2550,42 @@ class ECGAnswerGenerator:
         except (ValueError, TypeError):
             # Can't parse the risk values
             return None  # This question should be dropped
-    
+
+    # ---- GT-quality post-processing guards (data-generation bug fixes) ----
+    def _reword_posterior_leads(self, text: str) -> str:
+        """A standard 12-lead cannot record V7-V9. Reword posterior-lead claims to
+        'posterior (wall)' rather than asserting leads that are not present on the tracing."""
+        if not text or not re.search(r'V[789]\b', text):
+            return text
+        # parenthetical that is ITSELF a posterior-lead reference -> "(posterior wall)"
+        # (must start with "posterior" so a multi-territory list like
+        #  "(anterior, lateral, posterior - V7-V9)" keeps anterior/lateral and only the
+        #  posterior-V7-9 fragment is reduced by the inline rule below).
+        text = re.sub(r'\(\s*posterior[^()]*?V[789][^()]*?\)', '(posterior wall)', text, flags=re.I)
+        # inline "posterior - V7-V9" / "posterior leads - V7-V8-V9" -> "posterior"
+        text = re.sub(r'posterior(?:\s+leads?)?\s*[-–]?\s*\(?\s*V7\s*[-–,]\s*(?:V8\s*[-–,]\s*)?V9', 'posterior', text, flags=re.I)
+        # any remaining bare V7-V9 lead tokens
+        text = re.sub(r'\(?\s*V7\s*[-–,]\s*(?:V8\s*[-–,]\s*)?V9\s*\)?', '', text)
+        # tidy: dangling "leads -", empty parens, spacing
+        text = re.sub(r'\bleads?\s*[-–]\s*(?=[;,)])', '', text, flags=re.I)
+        text = re.sub(r'\(\s*\)', '', text)
+        text = re.sub(r'\s{2,}', ' ', text)
+        text = re.sub(r'\(\s+', '(', text).replace(' )', ')')
+        text = re.sub(r'(\w)\(', r'\1 (', text)  # restore space before "("
+        text = re.sub(r'\s+([;,)])', r'\1', text)
+        return text.strip()
+
+    def _fix_contradictions(self, text: str) -> str:
+        """Drop the self-contradictory 'Possible acute infarction' clause when the same answer
+        already states there is no evidence of acute MI (old infarction is not contradictory)."""
+        if not text:
+            return text
+        low = text.lower()
+        if 'no evidence of acute mi' in low or 'no evidence of stemi' in low:
+            text = re.sub(r'[;,]?\s*Possible acute infarction', '', text, flags=re.I)
+            text = re.sub(r'\s{2,}', ' ', text).strip().strip(';').strip()
+        return text
+
     def generate_answer(self, row: pd.Series) -> str:
         """
         Main function to generate appropriate answer based on prompt type.
@@ -2639,7 +2675,12 @@ class ECGAnswerGenerator:
         else:
             # Default to interpretation
             base_answer = self.generate_interpretation_answer(row)
-        
+
+        # GT-quality guards: strip phantom posterior leads (V7-V9 absent on a 12-lead)
+        # and remove self-contradictions (deny acute MI, then assert it).
+        base_answer = self._reword_posterior_leads(base_answer)
+        base_answer = self._fix_contradictions(base_answer)
+
         # Only include the acute MI prefix for interpretation prompts
         # or when the question explicitly asks about acute MI/STEMI.
         if acute_mi_prefix and prompt_category != 'json_interpretation':
@@ -2655,9 +2696,11 @@ class ECGAnswerGenerator:
             if is_interpretation or asks_acute_mi:
                 # Avoid duplicating prefix if already present
                 if not base_answer.startswith('*** CONSIDER ACUTE') and not base_answer.startswith('*** ACUTE STEMI'):
-                    return acute_mi_prefix + self._diversify_answer(base_answer)
+                    # rewording applied to the full string: the prefix itself can carry a
+                    # "posterior - V7-V8-V9" location built from the ST-elevation columns.
+                    return self._reword_posterior_leads(acute_mi_prefix + self._diversify_answer(base_answer))
 
-        return self._diversify_answer(base_answer)
+        return self._reword_posterior_leads(self._diversify_answer(base_answer))
     
     def process_dataframe(self, df: pd.DataFrame) -> pd.DataFrame:
         """

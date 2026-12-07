@@ -4,6 +4,7 @@
   patients (patient-grouped 5-fold cross-fit, so no patient's own answer is used)
 - tabular: logistic / linear models on age, sex and the MUSE measurements, cross-fitted the same way
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -16,8 +17,20 @@ from .evaluate import biomarker_truth
 from .release import Release
 
 MUSE = "RestingECG_OriginalRestingECGMeasurements_"
-TABULAR_FEATURES = ["age", "male"] + [MUSE + f for f in ("VentricularRate", "AtrialRate", "PRInterval", "QRSDuration",
-                                                          "QTInterval", "QTCorrected", "PAxis", "RAxis", "TAxis")]
+TABULAR_FEATURES = ["age", "male"] + [
+    MUSE + f
+    for f in (
+        "VentricularRate",
+        "AtrialRate",
+        "PRInterval",
+        "QRSDuration",
+        "QTInterval",
+        "QTCorrected",
+        "PAxis",
+        "RAxis",
+        "TAxis",
+    )
+]
 
 
 def patient_folds(release: Release, k: int, seed: int) -> pd.Series:
@@ -34,10 +47,12 @@ def majority_answers(release: Release, k: int = 5, seed: int = 0) -> pd.DataFram
     out = []
     for f in range(k):
         train, test = qa[qa.fold != f], qa[qa.fold == f]
+
         # most common answer per question; ties broken alphabetically so the floor is deterministic
         def top(g):
             counts = g.generated_answer.value_counts()
             return sorted(counts[counts == counts.max()].index)[0]
+
         by_prompt = train.groupby("prompt").apply(top)
         by_category = train.groupby("prompt_category").apply(top)
         answer = test.prompt.map(by_prompt).fillna(test.prompt_category.map(by_category))
@@ -47,8 +62,9 @@ def majority_answers(release: Release, k: int = 5, seed: int = 0) -> pd.DataFram
 
 def _features(release: Release) -> pd.DataFrame:
     m = release.metadata
-    X = pd.DataFrame({"age": m.RestingECG_PatientDemographics_PatientAge, "male": (m.gender == "M").astype(float)},
-                     index=m.index)
+    X = pd.DataFrame(
+        {"age": m.RestingECG_PatientDemographics_PatientAge, "male": (m.gender == "M").astype(float)}, index=m.index
+    )
     for col in TABULAR_FEATURES[2:]:
         X[col] = pd.to_numeric(m[col], errors="coerce")
     return X
@@ -83,5 +99,7 @@ def tabular_predictions(release: Release, tasks: dict, k: int = 5, seed: int = 0
         fill = X.loc[train].median()
         model = make_pipeline(StandardScaler(), LinearRegression()).fit(X.loc[train].fillna(fill), ef.loc[train])
         pred.loc[test] = model.predict(X.loc[test].fillna(fill))
-    rows.append(pd.DataFrame({"ecg_id": pred.index, "head": tasks["lvef_regression"]["head"], "value": pred.to_numpy()}))
+    rows.append(
+        pd.DataFrame({"ecg_id": pred.index, "head": tasks["lvef_regression"]["head"], "value": pred.to_numpy()})
+    )
     return pd.concat(rows, ignore_index=True)

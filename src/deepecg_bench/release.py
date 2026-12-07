@@ -1,4 +1,5 @@
 """Load a DeepECG-Bench release and pin its ground truth by hash."""
+
 from __future__ import annotations
 
 import hashlib
@@ -29,12 +30,12 @@ def _to_binary(series: pd.Series) -> pd.Series:
 @dataclass(frozen=True)
 class Release:
     root: Path
-    metadata: pd.DataFrame      # index ecg_id
-    labels: pd.DataFrame        # index ecg_id; outcome labels as float 1/0/NaN
-    qa: pd.DataFrame            # index qa_id
-    classes: list               # the 77 class names, in vocabulary order
-    categories: dict            # category -> class names
-    gt_hash: str                # hash of the ground-truth files' checksums
+    metadata: pd.DataFrame  # index ecg_id
+    labels: pd.DataFrame  # index ecg_id; outcome labels as float 1/0/NaN
+    qa: pd.DataFrame  # index qa_id
+    classes: list  # the 77 class names, in vocabulary order
+    categories: dict  # category -> class names
+    gt_hash: str  # hash of the ground-truth files' checksums
 
     def patient_ids(self, ecg_ids) -> np.ndarray:
         return self.metadata.loc[list(ecg_ids), "patient_id"].to_numpy()
@@ -45,7 +46,11 @@ class Release:
         meta, labels, qa = self.metadata, self.labels, self.qa
         if ecg_ids is not None:
             keep = meta.index.isin(pd.Index(ecg_ids))
-            meta, labels, qa = meta[keep], labels[labels.index.isin(meta.index[keep])], qa[qa.ecg_id.isin(meta.index[keep])]
+            meta, labels, qa = (
+                meta[keep],
+                labels[labels.index.isin(meta.index[keep])],
+                qa[qa.ecg_id.isin(meta.index[keep])],
+            )
         if qa_ids is not None:
             qa = qa[qa.index.isin(pd.Index(qa_ids))]
         return replace(self, metadata=meta, labels=labels, qa=qa)

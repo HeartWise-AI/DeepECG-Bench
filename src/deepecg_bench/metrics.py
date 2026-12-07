@@ -4,6 +4,7 @@ Each function takes `W` of shape (n,) for the point estimate or (B, n) for B boo
 often each item's patient was drawn) and returns a float or an array of B values. NaN means undefined (e.g. a
 replicate without positives).
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -26,13 +27,13 @@ def _tie_groups(scores):
     return order, starts
 
 
-MAX_CELLS = 20_000_000   # replicate x item cells per block in the sort-based metrics (about 160 MB of float64)
+MAX_CELLS = 20_000_000  # replicate x item cells per block in the sort-based metrics (about 160 MB of float64)
 
 
 def _row_blocks(W):
     """Blocks of replicate rows, so that memory stays bounded for large releases; results are unchanged."""
     step = max(1, MAX_CELLS // max(1, W.shape[1]))
-    return [W[i:i + step] for i in range(0, W.shape[0], step)]
+    return [W[i : i + step] for i in range(0, W.shape[0], step)]
 
 
 def auroc(y, scores, W):
@@ -58,7 +59,7 @@ def auroc(y, scores, W):
 def average_precision(y, scores, W):
     """Weighted average precision (area under the precision-recall curve, step-wise as in scikit-learn)."""
     y = np.asarray(y, dtype=bool)
-    scores = -np.asarray(scores, dtype=np.float64)          # descending
+    scores = -np.asarray(scores, dtype=np.float64)  # descending
     W, single = _as_2d(W)
     order, starts = _tie_groups(scores)
     ys = y[order]

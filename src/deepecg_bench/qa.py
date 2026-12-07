@@ -12,6 +12,7 @@ model's answer could be read). Set-valued answers also return tp/fp/fn for micro
 - json_interpretation: (key, label) pairs over the requested keys; labels compared by canonical name
 - interpretation: concept F1 between the generated and the reference report (findings only)
 """
+
 from __future__ import annotations
 
 import re
@@ -34,24 +35,35 @@ def _lvef(reference, answer, tolerance) -> dict:
     ref, pred = P.ef_percent(reference), P.ef_percent(answer)
     if pred is None:
         return {"score": 0.0, "parsed": False, "abs_err": None, "category_ok": 0.0}
-    return {"score": float(abs(pred - ref) <= tolerance), "parsed": True, "abs_err": abs(pred - ref),
-            "category_ok": float(P.ef_category(answer) == P.ef_category(reference))}
+    return {
+        "score": float(abs(pred - ref) <= tolerance),
+        "parsed": True,
+        "abs_err": abs(pred - ref),
+        "category_ok": float(P.ef_category(answer) == P.ef_category(reference)),
+    }
 
 
 def _acs(reference, answer) -> dict:
     ref, pred = P.coronary_answer(reference), P.coronary_answer(answer)
     acute_ok = pred["acute"] is not None and pred["acute"] == ref["acute"]
-    full = acute_ok and (not ref["acute"] or (pred["completeness"] == ref["completeness"]
-                                              and (ref["segment"] is None or pred["segment"] == ref["segment"])))
+    full = acute_ok and (
+        not ref["acute"]
+        or (
+            pred["completeness"] == ref["completeness"]
+            and (ref["segment"] is None or pred["segment"] == ref["segment"])
+        )
+    )
     return {"score": float(acute_ok), "parsed": pred["acute"] is not None, "full_ok": float(full)}
 
 
 def _culprit(reference, answer) -> dict:
     ref, pred = P.coronary_answer(reference), P.coronary_answer(answer)
-    return {"score": float(pred["vessel"] is not None and pred["vessel"] == ref["vessel"]),
-            "parsed": pred["vessel"] is not None,
-            "segment_ok": float(pred["segment"] is not None and pred["segment"] == ref["segment"]),
-            "completeness_ok": float(pred["completeness"] == ref["completeness"])}
+    return {
+        "score": float(pred["vessel"] is not None and pred["vessel"] == ref["vessel"]),
+        "parsed": pred["vessel"] is not None,
+        "segment_ok": float(pred["segment"] is not None and pred["segment"] == ref["segment"]),
+        "completeness_ok": float(pred["completeness"] == ref["completeness"]),
+    }
 
 
 def _category(category, prompt, reference, answer) -> dict:
@@ -67,8 +79,7 @@ def _category(category, prompt, reference, answer) -> dict:
         elif re.match(r"(?:no|not|there (?:is|are) no|without)\b", P.normalize(answer)):
             pred_head = False
     if ref_head is None:
-        return {"score": set_scores(pred_found, ref_found)["f1"], "parsed": bool(P.normalize(answer)),
-                "gate_ok": None}
+        return {"score": set_scores(pred_found, ref_found)["f1"], "parsed": bool(P.normalize(answer)), "gate_ok": None}
     gate_ok = pred_head is not None and pred_head == ref_head
     findings = set_scores(pred_found, ref_found)["f1"] if ref_found else 1.0
     return {"score": float(gate_ok) * findings, "parsed": pred_head is not None, "gate_ok": float(gate_ok)}
@@ -97,10 +108,19 @@ def _as_float(value):
 def _json(reference, answer, cfg, hr_tolerance) -> dict:
     ref, pred = P.parse_json(reference), P.parse_json(answer)
     ref_pairs = _json_pairs(ref, cfg["label_keys"])
-    ref_hr = _as_float(ref.get(cfg["hr_key"])) or None  # missing or 0 (= not measured in MUSE): not scored for heart rate
+    ref_hr = (
+        _as_float(ref.get(cfg["hr_key"])) or None
+    )  # missing or 0 (= not measured in MUSE): not scored for heart rate
     if pred is None:
-        return {"score": 0.0, "parsed": False, "tp": 0, "fp": 0, "fn": len(ref_pairs),
-                "hr_ok": None if ref_hr is None else 0.0, "class_ok": 0.0}
+        return {
+            "score": 0.0,
+            "parsed": False,
+            "tp": 0,
+            "fp": 0,
+            "fn": len(ref_pairs),
+            "hr_ok": None if ref_hr is None else 0.0,
+            "class_ok": 0.0,
+        }
     out = set_scores(_json_pairs(pred, cfg["label_keys"]), ref_pairs)
     pred_hr = _as_float(pred.get(cfg["hr_key"]))
     hr_ok = None if ref_hr is None else float(pred_hr is not None and abs(pred_hr - ref_hr) <= hr_tolerance)
@@ -113,9 +133,13 @@ def _report(reference, answer, hr_tolerance) -> dict:
     out = set_scores(pred_all & C.FINDINGS, ref_all & C.FINDINGS)
     ref_hr, pred_hr = P.heart_rate(reference), P.heart_rate(answer)
     ref_cls = ref_all & C.ECG_CLASS
-    return {"score": out.pop("f1"), "parsed": bool(P.normalize(answer)), **out,
-            "hr_ok": None if ref_hr is None else float(pred_hr is not None and abs(pred_hr - ref_hr) <= hr_tolerance),
-            "class_ok": None if len(ref_cls) != 1 else float(pred_all & C.ECG_CLASS == ref_cls)}
+    return {
+        "score": out.pop("f1"),
+        "parsed": bool(P.normalize(answer)),
+        **out,
+        "hr_ok": None if ref_hr is None else float(pred_hr is not None and abs(pred_hr - ref_hr) <= hr_tolerance),
+        "class_ok": None if len(ref_cls) != 1 else float(pred_all & C.ECG_CLASS == ref_cls),
+    }
 
 
 def score_answer(category: str, prompt: str, reference: str, answer, tasks: dict) -> dict:

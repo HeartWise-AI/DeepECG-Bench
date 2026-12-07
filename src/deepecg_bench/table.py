@@ -1,4 +1,5 @@
 """Combine result directories into the models x tasks table, and compare two models on paired bootstrap draws."""
+
 from __future__ import annotations
 
 import json
@@ -40,8 +41,14 @@ def main_table(results: pd.DataFrame) -> pd.DataFrame:
     for model, g in results.groupby("model", sort=False):
         row = {"model": model}
         for title, track, task, metric_order in MAIN_COLUMNS:
-            hit = next((g[(g.track == track) & (g.task == task) & (g.metric == m)] for m in metric_order
-                        if not g[(g.track == track) & (g.task == task) & (g.metric == m)].empty), None)
+            hit = next(
+                (
+                    g[(g.track == track) & (g.task == task) & (g.metric == m)]
+                    for m in metric_order
+                    if not g[(g.track == track) & (g.task == task) & (g.metric == m)].empty
+                ),
+                None,
+            )
             if hit is None:
                 row[title] = ""
             else:
@@ -72,8 +79,16 @@ def compare(dir_a, dir_b, ci: float = 0.95) -> pd.DataFrame:
         k = tuple(key.split("|"))
         if ra[key].shape != rb[key].shape or k not in est_a or k not in est_b:
             continue
-        rows.append({"track": k[0], "task": k[1], "metric": k[2], "a": est_a[k], "b": est_b[k],
-                     **paired_difference(est_a[k], ra[key], est_b[k], rb[key], ci)})
+        rows.append(
+            {
+                "track": k[0],
+                "task": k[1],
+                "metric": k[2],
+                "a": est_a[k],
+                "b": est_b[k],
+                **paired_difference(est_a[k], ra[key], est_b[k], rb[key], ci),
+            }
+        )
     return pd.DataFrame(rows)
 
 
@@ -92,4 +107,9 @@ def compare_metrics(dir_a, key_a, dir_b, key_b, ci: float = 0.95) -> dict:
         raise ValueError("runs use different ground truth or task versions")
     if ra.n != rb.n:
         raise ValueError(f"metrics are scored on different item counts ({ra.n} vs {rb.n})")
-    return {"a": ra.estimate, "b": rb.estimate, "n": int(ra.n), **paired_difference(ra.estimate, reps_a, rb.estimate, reps_b, ci)}
+    return {
+        "a": ra.estimate,
+        "b": rb.estimate,
+        "n": int(ra.n),
+        **paired_difference(ra.estimate, reps_a, rb.estimate, reps_b, ci),
+    }

@@ -42,18 +42,30 @@ def test_lvef_tolerance_and_missing_answer():
     assert score("lvef", "What is the ejection fraction?", ref, "about 49%")["score"] == 1
     assert score("lvef", "What is the ejection fraction?", ref, "60%")["score"] == 0
     assert score("lvef", "What is the ejection fraction?", ref, None) == {
-        "score": 0.0, "parsed": False, "abs_err": None, "category_ok": 0.0}
+        "score": 0.0,
+        "parsed": False,
+        "abs_err": None,
+        "category_ok": 0.0,
+    }
 
 
 def test_acs_full_match_needs_segment():
     ref = "Yes - acute coronary occlusion; complete occlusion; culprit is the Mid LAD"
-    out = score("acs_severity", "q", ref, "Yes - acute coronary occlusion; complete occlusion; culprit is the Proximal LAD")
+    out = score(
+        "acs_severity", "q", ref, "Yes - acute coronary occlusion; complete occlusion; culprit is the Proximal LAD"
+    )
     assert out["score"] == 1 and out["full_ok"] == 0
 
 
 def test_json_pairs_ignore_unrequested_keys():
-    ref = json.dumps({"RHYTHM": ["Sinusal", "Regular"], "OTHER": ["Monomorph"], "heart_rate_bpm": 66,
-                      "ecg_classification": "pathological"})
+    ref = json.dumps(
+        {
+            "RHYTHM": ["Sinusal", "Regular"],
+            "OTHER": ["Monomorph"],
+            "heart_rate_bpm": 66,
+            "ecg_classification": "pathological",
+        }
+    )
     pred = json.dumps({"RHYTHM": ["Sinusal"], "heart_rate_bpm": 70, "ecg_classification": "pathological"})
     out = score("json_interpretation", "json", ref, pred)
     assert (out["tp"], out["fp"], out["fn"]) == (1, 0, 1) and out["hr_ok"] == 1 and out["class_ok"] == 1

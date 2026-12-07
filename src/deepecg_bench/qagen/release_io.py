@@ -71,8 +71,7 @@ def regenerate(table: pd.DataFrame, qa: pd.DataFrame) -> pd.DataFrame:
     rows = table.set_index("ecg_id", drop=False)
     out = qa[["qa_id", "ecg_id", "prompt_category", "prompt", "generated_answer"]].copy()
     out["regenerated"] = [
-        engine.answer(rows.loc[e], p, c)
-        for e, p, c in zip(out.ecg_id, out.prompt, out.prompt_category, strict=True)
+        engine.answer(rows.loc[e], p, c) for e, p, c in zip(out.ecg_id, out.prompt, out.prompt_category, strict=True)
     ]
     out["match"] = out.regenerated == out.generated_answer
     return out.drop(columns=["ecg_id", "prompt"])

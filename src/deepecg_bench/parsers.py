@@ -2,6 +2,7 @@
 
 Parsers are strict: an answer that cannot be read returns None and is scored as wrong.
 """
+
 from __future__ import annotations
 
 import json
@@ -48,8 +49,11 @@ ACCO_TERMS = ("acute coronary occlusion", "acute occlusion")
 def afib_risk_level(text) -> Optional[int]:
     """Incident-AFib risk: 0 low, 1 moderate, 2 high."""
     t = normalize(text)[:200]
-    found = {level for level, pattern in ((2, r"\bhigh\s+risk"), (1, r"\b(?:moderate|intermediate)\s+risk"),
-                                          (0, r"\blow\s+risk")) if re.search(pattern, t)}
+    found = {
+        level
+        for level, pattern in ((2, r"\bhigh\s+risk"), (1, r"\b(?:moderate|intermediate)\s+risk"), (0, r"\blow\s+risk"))
+        if re.search(pattern, t)
+    }
     return found.pop() if len(found) == 1 else None
 
 
@@ -77,8 +81,11 @@ def ecg_class(text) -> Optional[str]:
         return None
     if "borderline" in t or "minor finding" in t:
         return "borderline"
-    if ("no significant abnormalit" in t or re.search(r"\bnormal\s+ecg\b|\becg is normal\b", t)
-            or "within normal limits" in t):
+    if (
+        "no significant abnormalit" in t
+        or re.search(r"\bnormal\s+ecg\b|\becg is normal\b", t)
+        or "within normal limits" in t
+    ):
         return "normal"
     if re.search(r"\babnormal\s+ecg\b", t) or "pathological finding" in t or "significant abnormalit" in t:
         return "abnormal"
@@ -87,17 +94,33 @@ def ecg_class(text) -> Optional[str]:
 
 # Culprit segments as named in the dataset's answers, and their vessel
 CULPRIT_SEGMENTS = {
-    "proximal lad": "LAD", "mid lad": "LAD", "first diagonal": "LAD", "second diagonal": "LAD",
-    "proximal circumflex": "LCX", "mid circumflex": "LCX", "first obtuse marginal": "LCX",
-    "second obtuse marginal": "LCX", "third obtuse marginal": "LCX",
-    "proximal rca": "RCA", "mid rca": "RCA", "distal rca": "RCA", "first right ventricular branch": "RCA",
-    "second right ventricular branch": "RCA", "right posterior ventricular": "RCA",
-    "left main": "LM", "ramus": "RAMUS", "saphenous or mammary graft": "GRAFT",
+    "proximal lad": "LAD",
+    "mid lad": "LAD",
+    "first diagonal": "LAD",
+    "second diagonal": "LAD",
+    "proximal circumflex": "LCX",
+    "mid circumflex": "LCX",
+    "first obtuse marginal": "LCX",
+    "second obtuse marginal": "LCX",
+    "third obtuse marginal": "LCX",
+    "proximal rca": "RCA",
+    "mid rca": "RCA",
+    "distal rca": "RCA",
+    "first right ventricular branch": "RCA",
+    "second right ventricular branch": "RCA",
+    "right posterior ventricular": "RCA",
+    "left main": "LM",
+    "ramus": "RAMUS",
+    "saphenous or mammary graft": "GRAFT",
 }
-_VESSEL_WORDS = [("LAD", r"\blad\b|left anterior descending|diagonal"),
-                 ("LCX", r"\blcx\b|\bcx\b|circumflex|obtuse marginal"),
-                 ("RCA", r"\brca\b|right coronary"), ("LM", r"left main"), ("RAMUS", r"\bramus\b"),
-                 ("GRAFT", r"\bgraft\b")]
+_VESSEL_WORDS = [
+    ("LAD", r"\blad\b|left anterior descending|diagonal"),
+    ("LCX", r"\blcx\b|\bcx\b|circumflex|obtuse marginal"),
+    ("RCA", r"\brca\b|right coronary"),
+    ("LM", r"left main"),
+    ("RAMUS", r"\bramus\b"),
+    ("GRAFT", r"\bgraft\b"),
+]
 
 
 def coronary_answer(text) -> dict:
@@ -110,8 +133,12 @@ def coronary_answer(text) -> dict:
         vessels = {v for v, pattern in _VESSEL_WORDS if re.search(pattern, t)}
         vessel = vessels.pop() if len(vessels) == 1 else None
     completeness = "incomplete" if "incomplete" in t else ("complete" if re.search(r"\bcomplete\b", t) else None)
-    return {"acute": binary_answer(text, ACCO_TERMS), "completeness": completeness,
-            "segment": segment, "vessel": vessel}
+    return {
+        "acute": binary_answer(text, ACCO_TERMS),
+        "completeness": completeness,
+        "segment": segment,
+        "vessel": vessel,
+    }
 
 
 def heart_rate(text) -> Optional[float]:
@@ -128,7 +155,7 @@ def parse_json(text) -> Optional[dict]:
     if fence:
         candidates.append(fence.group(1))
     if "{" in s and "}" in s:
-        candidates.append(s[s.index("{"): s.rindex("}") + 1])
+        candidates.append(s[s.index("{") : s.rindex("}") + 1])
     for candidate in candidates:
         try:
             obj = json.loads(candidate)

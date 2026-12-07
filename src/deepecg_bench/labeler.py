@@ -6,6 +6,7 @@ copied from HeartWise-AI/ECG_tokenizer utils/constants.py, the values used to sc
 The labeler reads a generated report; its 77 labels are compared with the released labels of the ECG.
 Needs torch and transformers (optional dependencies, only for this metric).
 """
+
 from __future__ import annotations
 
 import json
@@ -28,8 +29,11 @@ class BertLabeler:
         self.thresholds = np.array([thresholds[c] for c in self.classes])
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.tokenizer = BertTokenizer.from_pretrained(model_dir)
-        self.model = BertForSequenceClassification.from_pretrained(model_dir, num_labels=len(self.classes),
-                                                                   use_safetensors=True).to(self.device).eval()
+        self.model = (
+            BertForSequenceClassification.from_pretrained(model_dir, num_labels=len(self.classes), use_safetensors=True)
+            .to(self.device)
+            .eval()
+        )
         self.batch_size, self.max_length, self._torch = batch_size, max_length, torch
         self._cache = {}
 
@@ -38,7 +42,7 @@ class BertLabeler:
         texts = ["" if t is None else str(t).strip() for t in texts]
         todo = sorted({t for t in texts if t and t not in self._cache})
         for i in range(0, len(todo), self.batch_size):
-            batch = todo[i:i + self.batch_size]
+            batch = todo[i : i + self.batch_size]
             enc = self.tokenizer(batch, padding=True, truncation=True, max_length=self.max_length, return_tensors="pt")
             with self._torch.no_grad():
                 p = self._torch.sigmoid(self.model(**{k: v.to(self.device) for k, v in enc.items()}).logits)
@@ -65,5 +69,7 @@ class CachedLabels:
             t = "" if t is None else str(t).strip()
             if t and t not in self._rows:
                 raise KeyError("text was not labelled beforehand")
-            rows.append(self._rows.get(t, np.zeros(self._width, dtype=bool)) if t else np.zeros(self._width, dtype=bool))
+            rows.append(
+                self._rows.get(t, np.zeros(self._width, dtype=bool)) if t else np.zeros(self._width, dtype=bool)
+            )
         return np.vstack(rows)

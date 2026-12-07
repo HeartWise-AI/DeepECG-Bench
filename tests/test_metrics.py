@@ -10,7 +10,7 @@ from deepecg_bench.bootstrap import ClusterBootstrap, paired_difference
 def data():
     rng = np.random.default_rng(1)
     y = rng.random(400) < 0.3
-    scores = np.round(rng.random(400) + 0.5 * y, 1)          # rounding creates ties
+    scores = np.round(rng.random(400) + 0.5 * y, 1)  # rounding creates ties
     w = rng.integers(0, 4, 400).astype(float)
     return y, scores, w
 
@@ -36,11 +36,11 @@ def test_replicate_matrix_gives_one_value_per_row(data):
 
 def test_row_blocks_give_identical_results(data, monkeypatch):
     """Large releases are processed in blocks of replicate rows; the values must not change."""
-    y, s, w = data
+    y, s, _w = data
     rng = np.random.default_rng(2)
     W = rng.integers(0, 4, (37, len(y))).astype(float)
     full_auc, full_ap = M.auroc(y, s, W), M.average_precision(y, s, W)
-    monkeypatch.setattr(M, "MAX_CELLS", 3 * len(y))          # 3 replicate rows per block
+    monkeypatch.setattr(M, "MAX_CELLS", 3 * len(y))  # 3 replicate rows per block
     assert np.array_equal(M.auroc(y, s, W), full_auc)
     assert np.array_equal(M.average_precision(y, s, W), full_ap)
 
@@ -59,7 +59,7 @@ def test_cluster_bootstrap_is_seeded_and_patient_level():
     b1, b2 = ClusterBootstrap(patients, 50, 7), ClusterBootstrap(patients, 50, 7)
     W = b1.weights(patients)
     assert np.array_equal(W, b2.weights(patients))
-    assert np.array_equal(W[:, 0], W[:, 1])                  # ECGs of one patient move together
+    assert np.array_equal(W[:, 0], W[:, 1])  # ECGs of one patient move together
     assert np.all(W.sum(axis=1)[:, None] >= 0) and np.allclose(b1.counts.sum(axis=1), 3)
 
 
@@ -71,6 +71,7 @@ def test_paired_difference_of_identical_models_is_zero():
 
 def test_macro_f1_matches_per_class_mean():
     from sklearn.metrics import f1_score
+
     rng = np.random.default_rng(3)
     y = rng.random((200, 4)) < 0.3
     p = rng.random((200, 4)) < 0.3
@@ -84,6 +85,7 @@ def test_macro_f1_matches_per_class_mean():
 
 def test_holm_matches_hand_computation():
     from deepecg_bench.bootstrap import holm
+
     got = holm([0.01, 0.04, 0.03, 0.20])
     # sorted 0.01, 0.03, 0.04, 0.20 -> 0.04, 0.09, 0.09 (monotone), 0.20
     assert np.allclose(got, [0.04, 0.09, 0.09, 0.20])

@@ -3,42 +3,94 @@
 The same extractor reads the reference answer and the model's answer, so scoring does not depend on wording that
 only one generator uses. The lexicon follows the 77-class label names and common report phrasing.
 """
+
 from __future__ import annotations
 
 import re
 
 LEXICON = [
-    ("SINUS", r"(?<!non-)\bsinus\b|\bsinusal\b"), ("BRADY", r"bradycardi"), ("SINUS_TACHY", r"sinus tachy"),
-    ("ATRIAL_TACHY", r"atrial tachycardia"), ("AFIB", r"atrial fibrillation|\bafib\b"), ("FLUTTER", r"flutter"),
-    ("JUNCTIONAL", r"junctional"), ("ECTOPIC_ATRIAL", r"ectopic atrial"), ("SVT", r"supraventricular tachycardia"),
-    ("VT", r"(?<!supra)ventricular tachycardia"), ("PVC", r"premature ventricular|ventricular extrasystole"),
-    ("PAC", r"premature atrial|atrial extrasystole"), ("PACED_V", r"ventricular paced|ventricular pacing|\blv pacing"),
-    ("PACED_A", r"atrial paced|atrial pacing"), ("AVB1", r"1st degree av block|first[- ]degree"),
-    ("AVB2", r"2nd degree|second[- ]degree|mobitz"), ("AVB3", r"third degree|3rd degree|complete heart block"),
-    ("RBBB", r"right bundle branch block"), ("LBBB", r"left bundle branch block"),
+    ("SINUS", r"(?<!non-)\bsinus\b|\bsinusal\b"),
+    ("BRADY", r"bradycardi"),
+    ("SINUS_TACHY", r"sinus tachy"),
+    ("ATRIAL_TACHY", r"atrial tachycardia"),
+    ("AFIB", r"atrial fibrillation|\bafib\b"),
+    ("FLUTTER", r"flutter"),
+    ("JUNCTIONAL", r"junctional"),
+    ("ECTOPIC_ATRIAL", r"ectopic atrial"),
+    ("SVT", r"supraventricular tachycardia"),
+    ("VT", r"(?<!supra)ventricular tachycardia"),
+    ("PVC", r"premature ventricular|ventricular extrasystole"),
+    ("PAC", r"premature atrial|atrial extrasystole"),
+    ("PACED_V", r"ventricular paced|ventricular pacing|\blv pacing"),
+    ("PACED_A", r"atrial paced|atrial pacing"),
+    ("AVB1", r"1st degree av block|first[- ]degree"),
+    ("AVB2", r"2nd degree|second[- ]degree|mobitz"),
+    ("AVB3", r"third degree|3rd degree|complete heart block"),
+    ("RBBB", r"right bundle branch block"),
+    ("LBBB", r"left bundle branch block"),
     ("LAFB", r"left anterior fascicular|left anterior hemiblock"),
     ("LPFB", r"left posterior fascicular|left posterior hemiblock"),
-    ("NIVCD", r"intraventricular conduction"), ("WPW", r"wolff|pre-excitation|delta wave"),
+    ("NIVCD", r"intraventricular conduction"),
+    ("WPW", r"wolff|pre-excitation|delta wave"),
     ("LVH", r"left ventricular hypertrophy|sv1 \+ rv5|ravl > 11"),
     ("RVH", r"right ventricular hypertrophy|rv1 \+ sv6|r/s ratio"),
-    ("LAE", r"left atrial enlargement"), ("RAE", r"right atrial enlargement"),
-    ("BIATRIAL", r"bi-?atrial enlargement"), ("LOW_VOLT", r"low voltage"),
-    ("LAD", r"left axis deviation"), ("RAD", r"right axis deviation"), ("QT_LONG", r"prolonged qt|qt prolong"),
-    ("OLD_MI", r"q waves? in|q wave \(|previous .*(?:\bmi\b|myocardial infarction)|old infarct|qs complex"
-               r"|possible old infarction"),
-    ("ACUTE_MI", r"acute (?:mi|myocardial infarction)|stemi"), ("ST_ELEV", r"st elevation|st segment elevation"),
-    ("ST_DEP", r"st depression|st segment depression|downslop"), ("T_ABN", r"t wave inversion|t wave abnorm"),
-    ("EARLY_REPOL", r"early repolarization"), ("PERICARDITIS", r"pericardit"),
-    ("NORMAL_ECG", r"within normal limits|\bnormal ecg"), ("BORDERLINE_ECG", r"borderline ecg"),
+    ("LAE", r"left atrial enlargement"),
+    ("RAE", r"right atrial enlargement"),
+    ("BIATRIAL", r"bi-?atrial enlargement"),
+    ("LOW_VOLT", r"low voltage"),
+    ("LAD", r"left axis deviation"),
+    ("RAD", r"right axis deviation"),
+    ("QT_LONG", r"prolonged qt|qt prolong"),
+    (
+        "OLD_MI",
+        r"q waves? in|q wave \(|previous .*(?:\bmi\b|myocardial infarction)|old infarct|qs complex"
+        r"|possible old infarction",
+    ),
+    ("ACUTE_MI", r"acute (?:mi|myocardial infarction)|stemi"),
+    ("ST_ELEV", r"st elevation|st segment elevation"),
+    ("ST_DEP", r"st depression|st segment depression|downslop"),
+    ("T_ABN", r"t wave inversion|t wave abnorm"),
+    ("EARLY_REPOL", r"early repolarization"),
+    ("PERICARDITIS", r"pericardit"),
+    ("NORMAL_ECG", r"within normal limits|\bnormal ecg"),
+    ("BORDERLINE_ECG", r"borderline ecg"),
     ("ABNORMAL_ECG", r"abnormal ecg|pathological findings"),
 ]
 _COMPILED = [(code, re.compile(pattern)) for code, pattern in LEXICON]
 
 ECG_CLASS = {"NORMAL_ECG", "BORDERLINE_ECG", "ABNORMAL_ECG"}
-RHYTHM = {"SINUS", "BRADY", "SINUS_TACHY", "ATRIAL_TACHY", "AFIB", "FLUTTER", "JUNCTIONAL", "ECTOPIC_ATRIAL", "SVT",
-          "VT", "PVC", "PAC", "PACED_V", "PACED_A"}
-CONDUCTION = {"AVB1", "AVB2", "AVB3", "RBBB", "LBBB", "LAFB", "LPFB", "NIVCD", "WPW", "LAD", "RAD", "QT_LONG",
-              "PACED_V", "PACED_A"}
+RHYTHM = {
+    "SINUS",
+    "BRADY",
+    "SINUS_TACHY",
+    "ATRIAL_TACHY",
+    "AFIB",
+    "FLUTTER",
+    "JUNCTIONAL",
+    "ECTOPIC_ATRIAL",
+    "SVT",
+    "VT",
+    "PVC",
+    "PAC",
+    "PACED_V",
+    "PACED_A",
+}
+CONDUCTION = {
+    "AVB1",
+    "AVB2",
+    "AVB3",
+    "RBBB",
+    "LBBB",
+    "LAFB",
+    "LPFB",
+    "NIVCD",
+    "WPW",
+    "LAD",
+    "RAD",
+    "QT_LONG",
+    "PACED_V",
+    "PACED_A",
+}
 ISCHEMIA = {"OLD_MI", "ACUTE_MI", "ST_ELEV", "ST_DEP", "T_ABN", "EARLY_REPOL"}
 CHAMBER = {"LVH", "RVH", "LAE", "RAE", "BIATRIAL", "LOW_VOLT"}
 ARRHYTHMIA = {"AFIB", "FLUTTER", "ATRIAL_TACHY", "JUNCTIONAL", "ECTOPIC_ATRIAL", "SVT", "VT", "PVC", "PAC"}

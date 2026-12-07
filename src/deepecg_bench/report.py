@@ -1,4 +1,5 @@
 """Write evaluation results: tidy CSV tables, a Markdown summary and the run manifest."""
+
 from __future__ import annotations
 
 import json
@@ -36,9 +37,17 @@ def write(evaluation, out_dir, release, tasks, extra_manifest: dict = None):
         evaluation.classes.to_csv(out / "diagnosis_classes.csv", index=False)
     (out / "summary.md").write_text(f"# {evaluation.model}\n\n{markdown(evaluation.summary)}\n")
     # bootstrap replicates, for paired comparisons between runs (same release + tasks hash = same draws)
-    np.savez_compressed(out / "replicates.npz",
-                        **{"|".join(k): np.asarray(reps, dtype=np.float64) for k, (_, reps) in evaluation.replicates.items()})
-    manifest = {"model": evaluation.model, "deepecg_bench": __version__, "gt_hash": release.gt_hash,
-                "tasks_hash": tasks["hash"], "seed": tasks["seed"], "python": platform.python_version(),
-                **(extra_manifest or {})}
+    np.savez_compressed(
+        out / "replicates.npz",
+        **{"|".join(k): np.asarray(reps, dtype=np.float64) for k, (_, reps) in evaluation.replicates.items()},
+    )
+    manifest = {
+        "model": evaluation.model,
+        "deepecg_bench": __version__,
+        "gt_hash": release.gt_hash,
+        "tasks_hash": tasks["hash"],
+        "seed": tasks["seed"],
+        "python": platform.python_version(),
+        **(extra_manifest or {}),
+    }
     (out / "run_manifest.json").write_text(json.dumps(manifest, indent=2))

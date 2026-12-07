@@ -64,6 +64,7 @@ extend-exclude = [
     "src/deepecg_bench/qagen/ecg_prompt_maker.py",
     "src/deepecg_bench/qagen/dataset_column_mappings.py",
     "src/deepecg_bench/qagen/constants.py",
+    "runners/*/vendor",
 ]
 
 [tool.ruff.lint]

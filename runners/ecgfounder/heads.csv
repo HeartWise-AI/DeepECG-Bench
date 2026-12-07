@@ -1,0 +1,47 @@
+head,outputs,transform,match,note
+dx:1st degree AV block,WITH 1ST DEGREE AV BLOCK,identity,exact,
+dx:2nd degree AV block - mobitz 1,WITH 2ND DEGREE AV BLOCK MOBITZ I,identity,exact,
+dx:Acute pericarditis,ACUTE PERICARDITIS,identity,exact,
+dx:Afib,ATRIAL FIBRILLATION,identity,exact,
+dx:Atrial flutter,ATRIAL FLUTTER,identity,exact,
+dx:Bi-atrial enlargement,BIATRIAL ENLARGEMENT,identity,exact,
+dx:Early repolarization,EARLY REPOLARIZATION,identity,exact,
+dx:Ectopic atrial rhythm (< 100 BPM),ECTOPIC ATRIAL RHYTHM,identity,exact,
+dx:Junctional rhythm,JUNCTIONAL RHYTHM,identity,exact,
+dx:Left anterior fascicular block,LEFT ANTERIOR FASCICULAR BLOCK,identity,exact,
+dx:Left atrial enlargement,LEFT ATRIAL ENLARGEMENT,identity,exact,
+dx:Left axis deviation,LEFT AXIS DEVIATION,identity,exact,
+dx:Left bundle branch block,LEFT BUNDLE BRANCH BLOCK,identity,exact,
+dx:Left posterior fascicular block,LEFT POSTERIOR FASCICULAR BLOCK,identity,exact,
+dx:Left ventricular hypertrophy,LEFT VENTRICULAR HYPERTROPHY,identity,exact,
+dx:Low voltage,LOW VOLTAGE QRS,identity,exact,
+dx:Nonspecific intraventricular conduction delay,NONSPECIFIC INTRAVENTRICULAR CONDUCTION DELAY,identity,exact,
+dx:Premature atrial complex,PREMATURE ATRIAL COMPLEXES,identity,exact,
+dx:Premature ventricular complex,PREMATURE VENTRICULAR COMPLEXES,identity,exact,
+dx:Prolonged QT,PROLONGED QT,identity,exact,
+dx:Right atrial enlargement,RIGHT ATRIAL ENLARGEMENT,identity,exact,
+dx:Right axis deviation,RIGHT AXIS DEVIATION,identity,exact,
+dx:Right superior axis,RIGHT SUPERIOR AXIS DEVIATION,identity,exact,
+dx:Right ventricular hypertrophy,RIGHT VENTRICULAR HYPERTROPHY,identity,exact,
+dx:Supraventricular tachycardia,SUPRAVENTRICULAR TACHYCARDIA,identity,exact,
+dx:Third Degree AV Block,WITH COMPLETE HEART BLOCK,identity,exact,
+dx:Ventricular tachycardia,VENTRICULAR TACHYCARDIA,identity,exact,
+dx:Wolff-Parkinson-White (Pre-excitation syndrome),WOLFF-PARKINSON-WHITE,identity,exact,
+dx:Acute MI,ACUTE MI / STEMI,identity,close,ours: 'acute infarct' statements (92%)
+dx:Atrial paced,ELECTRONIC ATRIAL PACEMAKER,identity,close,alternative: ATRIAL-PACED RHYTHM
+dx:Bradycardia,SINUS BRADYCARDIA,identity,close,ours: 92% sinus bradycardia
+dx:LV pacing,BIVENTRICULAR PACEMAKER DETECTED,identity,close,
+dx:Q wave (anterior - V3-V4),ANTERIOR INFARCT,identity,close,infarct statement vs Q-wave finding
+"dx:Q wave (inferior - II, III, aVF)",INFERIOR INFARCT,identity,close,infarct statement vs Q-wave finding
+"dx:Q wave (lateral- I, aVL, V5-V6)",LATERAL INFARCT,identity,close,infarct statement vs Q-wave finding
+dx:Q wave (posterior - V7-V9),POSTERIOR INFARCT,identity,close,infarct statement vs Q-wave finding
+dx:Q wave (septal- V1-V2),SEPTAL INFARCT,identity,close,infarct statement vs Q-wave finding
+dx:Right bundle branch block,RIGHT BUNDLE BRANCH BLOCK,identity,close,ours includes 22% incomplete RBBB (separate ECGFounder label)
+dx:ST elevation (anterior - V3-V4),ANTERIOR INJURY PATTERN,identity,close,injury statement vs ST finding
+"dx:ST elevation (inferior - II, III, aVF)",INFERIOR INJURY PATTERN,identity,close,injury statement vs ST finding
+"dx:ST elevation (lateral - I, aVL, V5-V6)",LATERAL INJURY PATTERN,identity,close,injury statement vs ST finding
+dx:SV1 + RV5 or RV6 > 35 mm,VOLTAGE CRITERIA FOR LEFT VENTRICULAR HYPERTROPHY,identity,close,criterion differs
+dx:Sinusal,SINUS RHYTHM,identity,close,ECGFounder splits NORMAL SINUS RHYTHM / SINUS BRADYCARDIA / SINUS TACHYCARDIA
+dx:Ventricular Rhythm,IDIOVENTRICULAR RHYTHM,identity,close,
+dx:Ventricular paced,ELECTRONIC VENTRICULAR PACEMAKER,identity,close,alternative: VENTRICULAR-PACED RHYTHM
+dx:rSR' in V1-V2,RSR' PATTERN IN V1,identity,close,

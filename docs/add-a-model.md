@@ -8,12 +8,12 @@ pass `--model package.module:Class` to `deepecg-bench run`, so your model can li
 ```python
 class MyClassifier:
     name = "my_model"
-    needs = Needs(signal=True)                # what the model reads (see below)
+    needs = Needs(signal=True)  # what the model reads (see below)
     batch_size = 64
-    outputs = ("dx:Afib", "shd")              # the model's output names, in column order
+    outputs = ("dx:Afib", "shd")  # the model's output names, in column order
     card = {"weights": "org/repo@<revision>", "sha256": "...", "licence": "..."}
 
-    def __init__(self, device: str = "cuda") -> None:   # --model-arg device=cpu
+    def __init__(self, device: str = "cuda") -> None:  # --model-arg device=cpu
         ...
 
     def predict(self, batch: Sequence[ECGRecord]) -> np.ndarray:

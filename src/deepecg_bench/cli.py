@@ -14,11 +14,14 @@ Each command only parses arguments and calls one library function; the logic liv
     deepecg-bench spec     --release DIR --out spec.json [--question-set NAME=FILE]
     deepecg-bench qa regenerate --release DIR
     deepecg-bench qa build (--release DIR | --input TABLE) --out pairs.parquet [--seed N]
+    deepecg-bench judge score --answers A --release DIR --cache DIR [DIR ...] --out DIR [--subset ECGS] [--resent]
+    deepecg-bench judge fill  --answers A --release DIR --cache DIR [DIR ...] --out DIR [--subset ECGS] (API key)
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -178,6 +181,51 @@ def cmd_render(args: argparse.Namespace) -> None:
     print(f"{n:,} ECG pages in {args.out}")
 
 
+def _answers(path: str) -> pd.Series:
+    """qa_id -> answer text; every text is kept as written (no NA parsing)."""
+    table = pd.read_parquet(path) if path.endswith(".parquet") else pd.read_csv(path, dtype=str, keep_default_na=False)
+    answers: pd.Series = table.set_index("qa_id").answer_text.astype(str)
+    return answers
+
+
+def cmd_judge_score(args: argparse.Namespace) -> None:
+    from .judge import JudgeCache, score_answers
+
+    per, summary = score_answers(
+        _answers(args.answers), args.release, JudgeCache.load(*args.cache), _id_list(args.subset, "ecg_id"),
+        args.name, args.resent,
+    )  # fmt: skip
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    per.to_parquet(out / "judge_items.parquet", index=False)
+    summary.to_csv(out / "judge_summary.csv", index=False)
+    manifest = {
+        "name": args.name,
+        "answers": file_record(args.answers),
+        "subset": file_record(args.subset),
+        "cache": [Path(c).name for c in args.cache],
+        "resent_extractions": args.resent,
+        "judge_code": "HeartWise-AI/ECG_LLM_Judge@eeca37c (vendored)",
+        "environment": environment(),
+    }
+    (out / "judge_manifest.json").write_text(json.dumps(manifest, indent=2))
+    print(summary[["category", "n", "mean_score", "ci_low", "ci_high"]].round(4).to_string(index=False))
+
+
+def cmd_judge_fill(args: argparse.Namespace) -> None:
+    from .judge import JudgeCache, fill
+    from .judge.engine import FireworksProvider
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    provider = FireworksProvider(args.judge_model)
+    cache = JudgeCache.load(*args.cache, out)
+    texts, reads, errors = fill(
+        _answers(args.answers), args.release, cache, out, provider, _id_list(args.subset, "ecg_id"), args.workers
+    )
+    print(f"{texts:,} texts extracted, {reads:,} readings made ({errors:,} with an error) by {provider.model} -> {out}")
+
+
 def cmd_qa_regenerate(args: argparse.Namespace) -> None:
     from .qagen.release_io import generator_input, regenerate
 
@@ -295,6 +343,26 @@ def build_parser() -> argparse.ArgumentParser:
     bd.add_argument("--out", required=True)
     bd.add_argument("--seed", type=int, default=20261103)
     bd.set_defaults(func=cmd_qa_build)
+
+    jd = sub.add_parser("judge", help="judge-based scoring of answers (needs the [judge] extra)")
+    jsub = jd.add_subparsers(dest="judge_cmd", required=True)
+    for name, func, text in (
+        ("score", cmd_judge_score, "score answers offline from judge cache folders"),
+        ("fill", cmd_judge_fill, "call the judge's model for what the cache lacks (FIREWORKS_API_KEY)"),
+    ):
+        j = jsub.add_parser(name, help=text)
+        j.add_argument("--answers", required=True, help="qa_id, answer_text (parquet or CSV)")
+        j.add_argument("--release", required=True)
+        j.add_argument("--cache", nargs="+", default=[], help="judge cache folders, e.g. <data>/results/judge")
+        j.add_argument("--subset", help="table with an ecg_id column: judge the questions of these ECGs only")
+        j.add_argument("--out", required=True, help="score: result folder; fill: folder for the new cache files")
+        if name == "score":
+            j.add_argument("--name", default="model")
+            j.add_argument("--resent", action="store_true", help="use the resent extractions of fallback texts")
+        else:
+            j.add_argument("--workers", type=int, default=8)
+            j.add_argument("--judge-model", help="default: JUDGE_MODEL, else the model of the published results")
+        j.set_defaults(func=func)
     return ap
 
 

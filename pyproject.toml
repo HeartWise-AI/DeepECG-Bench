@@ -27,6 +27,7 @@ dependencies = [
 run = ["wfdb>=4.1"]                               # read the PhysioNet WFDB records to run a model
 labeler = ["torch>=2.1", "transformers>=4.40"]   # free-text interpretation F1 (BERT report labeler)
 render = ["matplotlib==3.10.9", "pillow>=12.3"]  # draw ECG page images (pixel-checked with these versions)
+judge = ["requests>=2.28"]                       # LLM judge (offline scoring from the cache; API calls to fill it)
 dev = [
     "pytest>=8",
     "ruff>=0.6",
@@ -49,7 +50,8 @@ version = { attr = "deepecg_bench.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-deepecg_bench = ["*.yaml", "*.json"]
+"deepecg_bench" = ["*.yaml", "*.json"]
+"deepecg_bench.judge.vendor" = ["ontology/*.json", "schemas/*.json"]
 
 # ----------------------------------------------------------------------------------------------------------------------
 # Code that scored the published results keeps its logic; vendored generator files stay byte-comparable to their source.
@@ -66,6 +68,7 @@ extend-exclude = [
     "src/deepecg_bench/qagen/dataset_column_mappings.py",
     "src/deepecg_bench/qagen/constants.py",
     "src/deepecg_bench/render_page.py",
+    "src/deepecg_bench/judge/vendor",
     "runners/*/vendor",
 ]
 
@@ -74,6 +77,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "PTH", "C4", "PIE", 
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["PTH", "N806", "N812"]   # tests use the scoring code's W / M / P names
+"src/deepecg_bench/judge/rules.py" = ["E501"]  # the reader prompts are kept byte-identical to the published ones
 # Scoring modules that produced the published results. Rules that would need a code edit are ignored here; such an
 # edit is only allowed together with a golden diff (identical outputs on every saved submission).
 "src/deepecg_bench/{release,tasks,evaluate,qa,parsers,concepts,metrics,bootstrap,floors,labeler,report,table,cli}.py" = [
@@ -97,6 +101,7 @@ module = [
     "deepecg_bench.qagen.dataset_column_mappings",
     "deepecg_bench.qagen.constants",
     "deepecg_bench.render_page",
+    "deepecg_bench.judge.vendor.*",
 ]
 ignore_errors = true
 
@@ -153,7 +158,9 @@ source_modules = [
     "deepecg_bench.report",
     "deepecg_bench.table",
 ]
-forbidden_modules = ["deepecg_bench.qagen", "deepecg_bench.inputs", "deepecg_bench.models", "deepecg_bench.run"]
+forbidden_modules = [
+    "deepecg_bench.qagen", "deepecg_bench.inputs", "deepecg_bench.models", "deepecg_bench.run", "deepecg_bench.judge",
+]
 
 [[tool.importlinter.contracts]]
 name = "Model inputs cannot reach labels or reference answers"

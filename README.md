@@ -47,6 +47,23 @@ A submission can cover some tasks only. The formats are in [docs/formats.md](doc
 `evaluate` writes `summary.csv` (every metric with its 95% confidence interval), `summary.md`, `replicates.npz` (the
 bootstrap replicates, for paired comparisons) and `run_manifest.json` (input files by name and SHA-256, versions).
 
+## Run a model
+
+A model is a Python class with a few attributes and one method ([docs/add-a-model.md](docs/add-a-model.md)).
+`run` reads the WFDB records (resumable, can be split into shards); `collect` builds the submission:
+
+```bash
+deepecg-bench run     --model mypkg.models:MyClassifier --data /path/to/deepecg-bench --out runs/my_model
+deepecg-bench collect --out runs/my_model --data /path/to/deepecg-bench [--heads heads.csv]
+```
+
+`runners/` holds the published baselines, each with its own environment and a check against the published run:
+
+| runner | reads | check on the public WFDB data |
+|---|---|---|
+| `runners/deepecg_sl` | signal | per-class AUROC equal at 2 decimals, 73 of 73 classes |
+| `runners/ecgfounder` | signal | per-class AUROC equal at 2 decimals, 27 of 27 mapped classes |
+
 ## Tasks and scoring
 
 | Track | Task | Primary metric |

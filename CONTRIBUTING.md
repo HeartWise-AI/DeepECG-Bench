@@ -24,4 +24,6 @@ running, judging or question generation (enforced by import-linter).
 ## Adding a model
 
 Write predictions or answers in the formats of `docs/formats.md`, check them with `deepecg-bench validate`, score them
-with `deepecg-bench evaluate`. A model runner interface and examples are added in the next release.
+with `deepecg-bench evaluate`. To run a model on the released data, see `docs/add-a-model.md`. A new runner in
+`runners/<model>/` has an `adapter.py`, a pinned environment, a README with the weights (revision and SHA-256), the
+input processing and its licence, and, for a published baseline, a check against the published run.

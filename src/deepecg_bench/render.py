@@ -6,9 +6,10 @@ pages. It needs ``pip install deepecg-bench[render]`` (matplotlib, Pillow).
 
 The published image-model results used pages drawn with this code from the original recordings (drawn again from
 them, the pages are pixel-identical). The released waveforms are those recordings times one amplitude factor per ECG
-(0.95 to 1.07 in a check of 20 ECGs), rounded to 1 uV. Pages drawn here from the released waveforms therefore show the
-same traces at a slightly different height and are not pixel-identical with the pages behind the published results;
-each image runner's README states how much this changes its results.
+(0.95 to 1.07 in a check of 20 ECGs), rounded to 1 uV, with small local differences (at most 7 uV in that check).
+Pages drawn here from the released waveforms therefore show the same traces at a slightly different height and are not
+pixel-identical with the pages behind the published results; each image runner's README states how much this changes
+its results.
 
     deepecg-bench render --data /path/to/deepecg-bench --out /path/to/deepecg-bench/pages [--workers 8]
 """

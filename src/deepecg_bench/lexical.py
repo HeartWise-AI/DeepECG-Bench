@@ -108,4 +108,5 @@ def summarise(per: pd.DataFrame, release: str | Path, name: str) -> pd.DataFrame
             iv = interval(float(ok[mt].mean()), (w @ ok[mt].to_numpy(dtype=float)) / w.sum(1))
             row[mt], row[mt + "_lo"], row[mt + "_hi"] = iv["estimate"], iv["ci_low"], iv["ci_high"]
         rows.append(row)
-    return pd.DataFrame(rows)
+    summary: pd.DataFrame = pd.DataFrame(rows)
+    return summary

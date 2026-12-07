@@ -41,9 +41,19 @@ __all__ = ["main", "selftest"]
 
 
 def _read(path: str | None) -> pd.DataFrame | None:
+    """A parquet or CSV table (CSV may be gzipped). CSV numbers are read exactly as written (round trip)."""
     if path is None:
         return None
-    return pd.read_parquet(path) if path.endswith(".parquet") else pd.read_csv(path)
+    if path.endswith(".parquet"):
+        return pd.read_parquet(path)
+    return pd.read_csv(path, float_precision="round_trip")
+
+
+def _read_answers(path: str | None) -> pd.DataFrame | None:
+    """An answers table: every column as text, no NA parsing (an answer "NA" stays "NA")."""
+    if path is None or path.endswith(".parquet"):
+        return _read(path)
+    return pd.read_csv(path, dtype=str, keep_default_na=False)
 
 
 def cmd_evaluate(args: argparse.Namespace) -> None:
@@ -54,7 +64,13 @@ def cmd_evaluate(args: argparse.Namespace) -> None:
 
         labeler = BertLabeler(args.labeler, release.classes)
     ev = evaluate(
-        release, tasks, _read(args.answers), _read(args.predictions), args.name, args.replicates, labeler=labeler
+        release,
+        tasks,
+        _read_answers(args.answers),
+        _read(args.predictions),
+        args.name,
+        args.replicates,
+        labeler=labeler,
     )
     inputs = {"answers": file_record(args.answers), "predictions": file_record(args.predictions)}
     report.write(ev, args.out, release, tasks, {**inputs, "environment": environment()})
@@ -104,7 +120,7 @@ def cmd_validate(args: argparse.Namespace) -> None:
     spec = load_spec(args.spec)
     release = load_release(args.release) if args.release else None
     problems = []
-    predictions, answers = _read(args.predictions), _read(args.answers)
+    predictions, answers = _read(args.predictions), _read_answers(args.answers)
     if predictions is not None:
         problems += validate_predictions(predictions, spec, release)
     if answers is not None:
@@ -184,7 +200,8 @@ def cmd_render(args: argparse.Namespace) -> None:
 
 def _answers(path: str) -> pd.Series:
     """qa_id -> answer text; every text is kept as written (no NA parsing)."""
-    table = pd.read_parquet(path) if path.endswith(".parquet") else pd.read_csv(path, dtype=str, keep_default_na=False)
+    table = _read_answers(path)
+    assert table is not None
     answers: pd.Series = table.set_index("qa_id").answer_text.astype(str)
     return answers
 

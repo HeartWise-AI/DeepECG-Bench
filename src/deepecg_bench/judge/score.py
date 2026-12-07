@@ -51,7 +51,7 @@ def _with_answers(q: pd.DataFrame, answers: pd.Series) -> pd.DataFrame:
     missing = ~q.qa_id.isin(answers.index)
     if missing.any():
         raise ValueError(f"{int(missing.sum()):,} of {len(q):,} questions have no answer")
-    out = q.copy()
+    out: pd.DataFrame = q.copy()
     out["answer"] = out.qa_id.map(answers).astype(str)
     return out
 

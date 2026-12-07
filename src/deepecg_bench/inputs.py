@@ -72,6 +72,10 @@ class WFDBSource:
     def ecg_ids(self) -> list[str]:
         return sorted(self._records.index)
 
+    def record_path(self, ecg_id: str) -> str:
+        """Path of the WFDB record relative to the dataset folder, without extension."""
+        return str(self._records.at[ecg_id, "path"])
+
     def questions(self, qa_ids: Iterable[str] | None = None) -> list[Question]:
         if self._qa is None:
             self._qa = pd.read_parquet(self.root / "qa_pairs.parquet", columns=["qa_id", "ecg_id", "prompt"])
@@ -90,7 +94,7 @@ class WFDBSource:
         return [self._record(e, needs, meta.get(e, {})) for e in ecg_ids]
 
     def _record(self, ecg_id: str, needs: Needs, metadata: Mapping[str, object]) -> ECGRecord:
-        path = str(self._records.at[ecg_id, "path"])
+        path = self.record_path(ecg_id)
         signal, fs = None, None
         if needs.signal:
             import wfdb  # optional dependency: pip install deepecg-bench[run]

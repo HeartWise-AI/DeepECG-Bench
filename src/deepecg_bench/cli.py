@@ -9,6 +9,7 @@ Each command only parses arguments and calls one library function; the logic liv
     deepecg-bench compare  --a DIR --b DIR
     deepecg-bench run      --model package.module:Class --data DIR --out DIR [--shard k/n] [--ids FILE]
     deepecg-bench collect  --out DIR --data DIR [--heads heads.csv]
+    deepecg-bench render   --data DIR --out DIR/pages [--workers N]
     deepecg-bench validate [--predictions P] [--answers A] [--release DIR] [--set full|generative_1k]
     deepecg-bench spec     --release DIR --out spec.json [--question-set NAME=FILE]
     deepecg-bench qa regenerate --release DIR
@@ -170,6 +171,13 @@ def cmd_collect(args: argparse.Namespace) -> None:
     print(f"{predictions['head'].nunique()} heads x {native.shape[0]:,} ECGs -> {out / 'predictions.parquet'}")
 
 
+def cmd_render(args: argparse.Namespace) -> None:
+    from .render import render_dataset
+
+    n = render_dataset(args.data, args.out, _id_list(args.ids, "ecg_id"), args.workers)
+    print(f"{n:,} ECG pages in {args.out}")
+
+
 def cmd_qa_regenerate(args: argparse.Namespace) -> None:
     from .qagen.release_io import generator_input, regenerate
 
@@ -252,6 +260,13 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--ids", help="the --ids table of the run, if one was used")
     c.add_argument("--heads", help="heads.csv mapping native outputs to benchmark heads (classifiers)")
     c.set_defaults(func=cmd_collect)
+
+    rd = sub.add_parser("render", help="draw ECG page images from the WFDB records (needs the [render] extra)")
+    rd.add_argument("--data", required=True)
+    rd.add_argument("--out", required=True, help="output folder (use <data>/pages to make run --data find them)")
+    rd.add_argument("--ids", help="table with an ecg_id column: draw these only")
+    rd.add_argument("--workers", type=int, default=1)
+    rd.set_defaults(func=cmd_render)
 
     v = sub.add_parser("validate", help="check a submission (no labels needed unless --release is given)")
     v.add_argument("--predictions")

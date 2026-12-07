@@ -26,6 +26,7 @@ dependencies = [
 [project.optional-dependencies]
 run = ["wfdb>=4.1"]                               # read the PhysioNet WFDB records to run a model
 labeler = ["torch>=2.1", "transformers>=4.40"]   # free-text interpretation F1 (BERT report labeler)
+render = ["matplotlib==3.10.9", "pillow>=12.3"]  # draw ECG page images (pixel-checked with these versions)
 dev = [
     "pytest>=8",
     "ruff>=0.6",
@@ -64,6 +65,7 @@ extend-exclude = [
     "src/deepecg_bench/qagen/ecg_prompt_maker.py",
     "src/deepecg_bench/qagen/dataset_column_mappings.py",
     "src/deepecg_bench/qagen/constants.py",
+    "src/deepecg_bench/render_page.py",
     "runners/*/vendor",
 ]
 
@@ -94,6 +96,7 @@ module = [
     "deepecg_bench.qagen.ecg_prompt_maker",
     "deepecg_bench.qagen.dataset_column_mappings",
     "deepecg_bench.qagen.constants",
+    "deepecg_bench.render_page",
 ]
 ignore_errors = true
 

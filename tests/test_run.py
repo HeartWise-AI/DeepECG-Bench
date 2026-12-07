@@ -8,47 +8,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from conftest import N_DATASET
 from deepecg_bench.cli import main
-from deepecg_bench.inputs import STANDARD_12, Needs, WFDBSource
+from deepecg_bench.inputs import Needs, WFDBSource
 from deepecg_bench.run import RunStore, map_heads, run_classifier, run_generator, shard_of
 from fake_models import FakeClassifier, FakeGenerator
-from golden_cases import RELEASE
 
-N = 10
-
-
-@pytest.fixture(scope="module")
-def dataset(tmp_path_factory):
-    wfdb = pytest.importorskip("wfdb")
-    root = tmp_path_factory.mktemp("dataset")
-    meta = pd.read_csv(RELEASE / "metadata.csv")
-    ids = sorted(meta.ecg_id)[:N]
-    meta[meta.ecg_id.isin(ids)].to_csv(root / "metadata.csv", index=False)
-    qa = pd.read_parquet(RELEASE / "qa_pairs.parquet")
-    qa[qa.ecg_id.isin(ids)].to_parquet(root / "qa_pairs.parquet", index=False)
-    rng = np.random.default_rng(0)
-    rows = []
-    for e in ids:
-        path = f"waveforms/000/{e}"
-        (root / "waveforms/000").mkdir(parents=True, exist_ok=True)
-        signal = rng.normal(0, 0.3, (2500, 12)).round(3)
-        wfdb.wrsamp(
-            e,
-            fs=250,
-            units=["mV"] * 12,
-            sig_name=list(STANDARD_12),
-            p_signal=signal,
-            fmt=["16"] * 12,
-            adc_gain=[1000.0] * 12,
-            baseline=[0] * 12,
-            write_dir=str(root / "waveforms/000"),
-        )
-        page = root / "pages" / f"{path}.png"
-        page.parent.mkdir(parents=True, exist_ok=True)
-        page.write_bytes(b"\x89PNG fake")
-        rows.append({"ecg_id": e, "patient_id": "P", "path": path, "adc_gain": 1000.0})
-    pd.DataFrame(rows).to_csv(root / "record_list.csv", index=False)
-    return root
+N = N_DATASET
 
 
 def test_source_reorders_leads_and_refuses_label_columns(dataset):

@@ -56,7 +56,7 @@ with a reasoning block removed) and say how in the card.
 |---|---|
 | `signal` | the 12-lead waveform: `ECGRecord.signal`, shape (leads, samples), float32, mV, at `ECGRecord.fs` (250 Hz) |
 | `leads` | lead order (default I, II, III, aVR, aVL, aVF, V1-V6); a subset is allowed |
-| `image` | path of the ECG page image (`ECGRecord.image`) |
+| `image` | path of the ECG page image (`ECGRecord.image`): draw the pages first with `deepecg-bench render --data DIR --out DIR/pages` (`pip install deepecg-bench[render]`) |
 | `metadata` | columns of `metadata.csv` (age, sex, machine measurements); `ecg_type` and `patient_id` are refused |
 
 The data are given as stored. Resampling, filtering and normalisation are part of your model: do them in `predict` or

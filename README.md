@@ -13,7 +13,12 @@ credentialed access ([link]). **This repository holds no patient data.**
 ```bash
 pip install "deepecg-bench @ git+https://github.com/HeartWise-AI/DeepECG-Bench"          # scoring only
 pip install "deepecg-bench[run,labeler] @ git+https://github.com/HeartWise-AI/DeepECG-Bench"  # + WFDB reader, report labeler
+pip install "deepecg-bench[run,render] @ git+https://github.com/HeartWise-AI/DeepECG-Bench"   # + ECG page images
 ```
+
+Models that read images need the ECG pages: `deepecg-bench render --data DIR --out DIR/pages --workers 8` draws them
+from the WFDB records with the DeepECG-PNG page renderer (about 2 s per page per worker: 25,000 pages take about
+2 hours with 8 workers).
 
 Python 3.10 or newer. The published results were scored with numpy 1.26.4, pandas 2.3.3 and scikit-learn 1.7.2; every
 result records the versions it was scored with.

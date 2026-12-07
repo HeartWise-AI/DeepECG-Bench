@@ -7,6 +7,8 @@ Each command only parses arguments and calls one library function; the logic liv
     deepecg-bench selftest --release DIR
     deepecg-bench table    --results DIR [DIR ...] [--out table.md]
     deepecg-bench compare  --a DIR --b DIR
+    deepecg-bench run      --model package.module:Class --data DIR --out DIR [--shard k/n] [--ids FILE]
+    deepecg-bench collect  --out DIR --data DIR [--heads heads.csv]
     deepecg-bench validate [--predictions P] [--answers A] [--release DIR] [--set full|generative_1k]
     deepecg-bench spec     --release DIR --out spec.json [--question-set NAME=FILE]
     deepecg-bench qa regenerate --release DIR
@@ -119,6 +121,55 @@ def cmd_spec(args: argparse.Namespace) -> None:
     print(f"spec written to {args.out}")
 
 
+def _id_list(path: str | None, column: str) -> list[str] | None:
+    table = _read(path)
+    return None if table is None else table[column].astype(str).tolist()
+
+
+def cmd_run(args: argparse.Namespace) -> None:
+    from .inputs import WFDBSource
+    from .models import Classifier, load_model
+    from .run import run_classifier, run_generator
+
+    kwargs = dict(kv.split("=", 1) for kv in args.model_arg or [])
+    model = load_model(args.model, **kwargs)
+    source = WFDBSource(args.data, pages=args.pages)
+    k, n = (int(x) for x in args.shard.split("/"))
+    if isinstance(model, Classifier):
+        done = run_classifier(model, source, args.out, ecg_ids=_id_list(args.ids, "ecg_id"), shard=(k, n))
+    else:
+        done = run_generator(model, source, args.out, qa_ids=_id_list(args.ids, "qa_id"), shard=(k, n))
+    print(f"{done:,} items scored in this call -> {args.out} (shard {k}/{n})")
+
+
+def cmd_collect(args: argparse.Namespace) -> None:
+    from .inputs import WFDBSource
+    from .run import RunStore, map_heads
+
+    out = Path(args.out)
+    first = next((out / "chunks").glob("chunk_*.parquet"), None)
+    if first is None:
+        raise SystemExit(f"no output chunks in {out / 'chunks'}")
+    source = WFDBSource(args.data)
+    if "qa_id" in pd.read_parquet(first).columns:
+        expected = _id_list(args.ids, "qa_id") or [q.qa_id for q in source.questions()]
+        rows = RunStore(out, "qa_id").collect(expected)
+        rows[["qa_id", "answer_text"]].to_parquet(out / "answers.parquet", index=False)
+        rows[["qa_id", "answer_raw", "extra"]].to_parquet(out / "answers_raw.parquet", index=False)
+        print(f"{len(rows):,} answers -> {out / 'answers.parquet'}")
+        return
+    expected = _id_list(args.ids, "ecg_id") or list(source.ecg_ids())
+    native = RunStore(out, "ecg_id").collect(expected)
+    native.to_parquet(out / "native.parquet", index=False)
+    outputs = [c for c in native.columns if c not in {"ecg_id", "error"}]
+    head_map = _read(args.heads)
+    if head_map is None:  # outputs are named as benchmark heads
+        head_map = pd.DataFrame({"head": outputs, "outputs": outputs, "transform": "identity", "match": "exact"})
+    predictions = map_heads(native, head_map)
+    predictions.to_parquet(out / "predictions.parquet", index=False)
+    print(f"{predictions['head'].nunique()} heads x {native.shape[0]:,} ECGs -> {out / 'predictions.parquet'}")
+
+
 def cmd_qa_regenerate(args: argparse.Namespace) -> None:
     from .qagen.release_io import generator_input, regenerate
 
@@ -184,6 +235,23 @@ def build_parser() -> argparse.ArgumentParser:
     cp.add_argument("--a", required=True)
     cp.add_argument("--b", required=True)
     cp.set_defaults(func=cmd_compare)
+
+    r = sub.add_parser("run", help="run a model over the dataset (resumable; shard with --shard k/n)")
+    r.add_argument("--model", required=True, help="package.module:Class implementing Classifier or Generator")
+    r.add_argument("--model-arg", action="append", help="KEY=VALUE passed to the model class (repeatable)")
+    r.add_argument("--data", required=True, help="dataset folder in the PhysioNet layout")
+    r.add_argument("--pages", help="folder of ECG page images (default: <data>/pages)")
+    r.add_argument("--out", required=True)
+    r.add_argument("--shard", default="0/1", help="k/n: this process takes identifiers k, k+n, k+2n, ...")
+    r.add_argument("--ids", help="table with an ecg_id (classifier) or qa_id (generator) column: run on these only")
+    r.set_defaults(func=cmd_run)
+
+    c = sub.add_parser("collect", help="build the submission file from a run's output chunks")
+    c.add_argument("--out", required=True, help="the --out folder of the run")
+    c.add_argument("--data", required=True)
+    c.add_argument("--ids", help="the --ids table of the run, if one was used")
+    c.add_argument("--heads", help="heads.csv mapping native outputs to benchmark heads (classifiers)")
+    c.set_defaults(func=cmd_collect)
 
     v = sub.add_parser("validate", help="check a submission (no labels needed unless --release is given)")
     v.add_argument("--predictions")

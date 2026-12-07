@@ -133,7 +133,7 @@ markers = ["server: needs the credentialed release (skipped in public CI)"]
 root_package = "deepecg_bench"
 
 [[tool.importlinter.contracts]]
-name = "Scoring never depends on the QA generator"
+name = "Scoring never depends on model running or question generation"
 type = "forbidden"
 source_modules = [
     "deepecg_bench.release",
@@ -149,4 +149,22 @@ source_modules = [
     "deepecg_bench.report",
     "deepecg_bench.table",
 ]
-forbidden_modules = ["deepecg_bench.qagen"]
+forbidden_modules = ["deepecg_bench.qagen", "deepecg_bench.inputs", "deepecg_bench.models", "deepecg_bench.run"]
+
+[[tool.importlinter.contracts]]
+name = "Model inputs cannot reach labels or reference answers"
+type = "forbidden"
+source_modules = ["deepecg_bench.inputs"]
+forbidden_modules = [
+    "deepecg_bench.release", "deepecg_bench.evaluate", "deepecg_bench.qa", "deepecg_bench.validate",
+    "deepecg_bench.spec", "deepecg_bench.qagen", "deepecg_bench.models", "deepecg_bench.run",
+]
+
+[[tool.importlinter.contracts]]
+name = "Model interfaces depend only on the input types"
+type = "forbidden"
+source_modules = ["deepecg_bench.models"]
+forbidden_modules = [
+    "deepecg_bench.release", "deepecg_bench.evaluate", "deepecg_bench.qa", "deepecg_bench.validate",
+    "deepecg_bench.spec", "deepecg_bench.qagen", "deepecg_bench.run",
+]

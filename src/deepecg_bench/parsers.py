@@ -43,7 +43,7 @@ def binary_answer(text, positive_terms) -> Optional[bool]:
 
 
 SHD_TERMS = ("structural heart disease",)
-ACCO_TERMS = ("acute coronary occlusion", "acute occlusion")
+ACO_TERMS = ("acute coronary occlusion", "acute occlusion")
 
 
 def afib_risk_level(text) -> Optional[int]:
@@ -134,7 +134,7 @@ def coronary_answer(text) -> dict:
         vessel = vessels.pop() if len(vessels) == 1 else None
     completeness = "incomplete" if "incomplete" in t else ("complete" if re.search(r"\bcomplete\b", t) else None)
     return {
-        "acute": binary_answer(text, ACCO_TERMS),
+        "acute": binary_answer(text, ACO_TERMS),
         "completeness": completeness,
         "segment": segment,
         "vessel": vessel,

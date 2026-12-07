@@ -1,4 +1,7 @@
-# DeepECG-Bench task definitions, version 1. Frozen before any model is scored; its hash is written into every result.
+# DeepECG-Bench task definitions. Frozen before any model is scored: the hash of this file's content (the parsed YAML,
+# comments excluded) is written into every result, and results with different hashes are never compared.
+# Label rules live in the dataset: afib_label_2y / afib_label_5y are new-onset only (empty when AF is on the ECG or
+# recorded on or before the ECG day); the ACO task uses every ECG with a coronary angiography label.
 version: 1
 seed: 20260809
 bootstrap:
@@ -21,9 +24,9 @@ biomarkers:
     threshold_le: 40           # positive = LVEF <= 40 %
     head: lvef_le40            # probability head; a model may instead submit lvef_pct (scored as -lvef_pct)
     qa: lvef
-  acco:
+  aco:                         # acute coronary occlusion
     label: acs_condition_is_acute
-    head: acco
+    head: aco
     qa: acs_severity
   afib_2y:
     label: afib_label_2y
@@ -36,6 +39,8 @@ biomarkers:
 lvef_regression:
   label: deepecho_Visually_Estimated_EF
   head: lvef_pct
+head_aliases:                # older head names that submissions may still use
+  acco: aco
 
 # Tracks C-E - question answering
 qa:
@@ -49,7 +54,7 @@ json:
 
 # Track E - BERT report labeler (labeler.py; optional, needs torch + transformers). The labeler reads the generated
 # report; its labels are compared with the released labels (primary) and with the labeler's reading of the reference
-# answer (secondary). Descriptor classes present on almost every ECG are left out, as in the DeepECG-Tok scoring.
+# answer (secondary). Descriptor classes present on almost every ECG are left out.
 labeler:
   categories: [interpretation]
   exclude_classes: [Sinusal, Regular, Monomorph, no_qrs]

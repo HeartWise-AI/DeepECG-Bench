@@ -211,6 +211,9 @@ def _labeler_track(release: Release, answers: pd.Series, tasks, res: _Results, l
 
 
 def _prediction_tracks(release: Release, predictions: pd.DataFrame, tasks, res: _Results) -> pd.DataFrame:
+    aliases = tasks.get("head_aliases") or {}
+    if aliases:
+        predictions = predictions.assign(head=predictions["head"].replace(aliases))
     wide = predictions.pivot_table(index="ecg_id", columns="head", values="value", aggfunc="first")
     class_rows = []
     dx_heads = [c for c in wide.columns if str(c).startswith("dx:")]

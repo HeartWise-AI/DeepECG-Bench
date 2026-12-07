@@ -17,7 +17,7 @@ MAIN_COLUMNS = [
     ("SHD AUROC", "B", "shd", ["auroc", "auroc_text"]),
     ("LVEF<=40% AUROC", "B", "lvef_le40", ["auroc", "auroc_text"]),
     ("LVEF MAE", "B", "lvef", ["mae", "mae_parsed"]),
-    ("ACCO AUROC", "B", "acco", ["auroc", "auroc_text"]),
+    ("ACO AUROC", "B", "aco", ["auroc", "auroc_text"]),
     ("AFib 5y AUROC", "B", "afib_5y", ["auroc", "auroc_text"]),
     ("Closed QA (macro)", "C", "closed_qa", ["macro_item_score"]),
     ("JSON micro-F1", "D", "json_interpretation", ["micro_f1"]),

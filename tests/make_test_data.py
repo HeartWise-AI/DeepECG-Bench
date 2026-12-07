@@ -33,8 +33,17 @@ from synthetic import build
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--vocabulary", required=True, type=Path, help="the release's label_vocabulary.json")
+    ap.add_argument("--vocabulary", type=Path, help="the release's label_vocabulary.json (needed unless --golden-only)")
+    ap.add_argument(
+        "--golden-only", action="store_true", help="rewrite only the golden outputs (after a declared change)"
+    )
     a = ap.parse_args()
+    if a.golden_only:
+        release, tasks = load_synthetic()
+        for case in CASES:
+            write_golden(case.name, outputs(case.run(release, tasks)))
+            print(f"golden: {case.name}")
+        return
     if RELEASE.exists():
         shutil.rmtree(RELEASE)
     build(RELEASE, a.vocabulary)

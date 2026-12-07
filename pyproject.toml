@@ -28,6 +28,7 @@ run = ["wfdb>=4.1"]                               # read the PhysioNet WFDB reco
 labeler = ["torch>=2.1", "transformers>=4.40"]   # free-text interpretation F1 (BERT report labeler)
 render = ["matplotlib==3.10.9", "pillow>=12.3"]  # draw ECG page images (pixel-checked with these versions)
 judge = ["requests>=2.28"]                       # LLM judge (offline scoring from the cache; API calls to fill it)
+lexical = ["nltk==3.10.0", "rouge-score==0.1.2"] # ROUGE / BLEU-4 / METEOR (versions of the published results)
 dev = [
     "pytest>=8",
     "ruff>=0.6",
@@ -123,6 +124,11 @@ implicit_optional = true
 # Optional handling and inference gaps that would need code edits. "unreachable" includes the known evaluate() bug
 # (the items= argument is overwritten); it is fixed only with a golden diff.
 disable_error_code = ["var-annotated", "assignment", "index", "operator", "arg-type", "union-attr", "unreachable"]
+
+[[tool.mypy.overrides]]
+# Third-party packages without type information.
+module = ["nltk", "nltk.*", "rouge_score", "rouge_score.*", "wfdb", "wfdb.*", "scipy", "scipy.*"]
+ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # Calls into the vendored generator, which has no annotations.

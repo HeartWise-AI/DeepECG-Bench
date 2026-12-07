@@ -16,6 +16,7 @@ Each command only parses arguments and calls one library function; the logic liv
     deepecg-bench qa build (--release DIR | --input TABLE) --out pairs.parquet [--seed N]
     deepecg-bench judge score --answers A --release DIR --cache DIR [DIR ...] --out DIR [--subset ECGS] [--resent]
     deepecg-bench judge fill  --answers A --release DIR --cache DIR [DIR ...] --out DIR [--subset ECGS] (API key)
+    deepecg-bench lexical --answers A --release DIR --out DIR [--subset ECGS] [--name NAME]
 """
 
 from __future__ import annotations
@@ -226,6 +227,21 @@ def cmd_judge_fill(args: argparse.Namespace) -> None:
     print(f"{texts:,} texts extracted, {reads:,} readings made ({errors:,} with an error) by {provider.model} -> {out}")
 
 
+def cmd_lexical(args: argparse.Namespace) -> None:
+    from .lexical import ALL, METRICS, score_answers, summarise
+
+    per = score_answers(_answers(args.answers), args.release, _id_list(args.subset, "ecg_id"), args.workers)
+    summary = summarise(per, args.release, args.name)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    per.to_parquet(out / "lexical_items.parquet", index=False)
+    summary.to_csv(out / "lexical_summary.csv", index=False)
+    manifest = {"name": args.name, "answers": file_record(args.answers), "subset": file_record(args.subset),
+                "environment": environment()}  # fmt: skip
+    (out / "lexical_manifest.json").write_text(json.dumps(manifest, indent=2))
+    print(summary[summary.category == ALL][["questions", *METRICS]].round(4).to_string(index=False))
+
+
 def cmd_qa_regenerate(args: argparse.Namespace) -> None:
     from .qagen.release_io import generator_input, regenerate
 
@@ -363,6 +379,15 @@ def build_parser() -> argparse.ArgumentParser:
             j.add_argument("--workers", type=int, default=8)
             j.add_argument("--judge-model", help="default: JUDGE_MODEL, else the model of the published results")
         j.set_defaults(func=func)
+
+    lx = sub.add_parser("lexical", help="ROUGE, BLEU-4 and METEOR of answers (needs the [lexical] extra and NLTK data)")
+    lx.add_argument("--answers", required=True, help="qa_id, answer_text (parquet or CSV)")
+    lx.add_argument("--release", required=True)
+    lx.add_argument("--subset", help="table with an ecg_id column: these ECGs' questions only")
+    lx.add_argument("--out", required=True)
+    lx.add_argument("--name", default="model")
+    lx.add_argument("--workers", type=int, default=8)
+    lx.set_defaults(func=cmd_lexical)
     return ap
 
 

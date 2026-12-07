@@ -81,7 +81,8 @@ ruff check . && ruff format --check . && mypy && lint-imports && python tools/ch
 ```
 
 The tests run on a synthetic release (random values, same formats; `tests/data`). Golden outputs in `tests/golden` fix
-the scoring results; a change to them needs a stated reason in [CHANGELOG.md](CHANGELOG.md). See
+the scoring results (bootstrap draws identical; values to 1e-12, because float sums can differ in the last digit
+between CPUs); a change to them needs a stated reason in [CHANGELOG.md](CHANGELOG.md). See
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License and citation

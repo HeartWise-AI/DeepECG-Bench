@@ -91,7 +91,8 @@ class RunStore:
         missing = set(expected) - set(rows[self.key].astype(str))
         if missing:
             raise ValueError(f"{len(missing):,} of {len(expected):,} identifiers have no output yet (run again)")
-        return rows[rows[self.key].isin(set(expected))].sort_values(self.key).reset_index(drop=True)
+        result: pd.DataFrame = rows[rows[self.key].isin(set(expected))].sort_values(self.key).reset_index(drop=True)
+        return result
 
 
 def _write_manifest(
@@ -214,4 +215,7 @@ def map_heads(
             raise ValueError(f"head {spec.head}: {spec.transform} takes exactly one output")
         value = TRANSFORMS[str(spec.transform)](native[cols].to_numpy(dtype=np.float64))
         rows.append(pd.DataFrame({"ecg_id": native["ecg_id"].to_numpy(), "head": spec.head, "value": value}))
-    return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=["ecg_id", "head", "value"])
+    mapped: pd.DataFrame = (
+        pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=["ecg_id", "head", "value"])
+    )
+    return mapped

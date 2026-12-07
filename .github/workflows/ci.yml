@@ -39,7 +39,7 @@ jobs:
         run: lint-imports
       - name: Forbidden strings
         run: python tools/check_forbidden.py
-      - name: Tests (golden outputs must match exactly)
+      - name: Tests (golden outputs and bootstrap draws)
         run: pytest
 
   package:

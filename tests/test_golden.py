@@ -1,13 +1,14 @@
 """The scoring code must reproduce the committed golden outputs (synthetic release, no patient data).
 
-With the package versions that scored the published results the outputs must be identical. With other versions the
-bootstrap draws are still checked to be identical, and values may differ only by floating-point rounding (1e-12).
+The bootstrap draws must be identical on every platform and package version. Values may differ only by floating-point
+rounding (1e-12): sums of floats depend on the CPU's vector instructions, so a different machine can change the last
+digit (seen: 4e-15 on GitHub runners with the published versions). Identity with the published results is checked on
+the credentialed release, not here.
 """
 
 from __future__ import annotations
 
 import hashlib
-import importlib.metadata as md
 
 import numpy as np
 import pandas as pd
@@ -16,9 +17,7 @@ import pytest
 from deepecg_bench.selftest import selftest
 from golden_cases import CASES, GOLDEN, load_synthetic, outputs
 
-PUBLISHED = {"numpy": "1.26.4", "pandas": "2.3.3", "scikit-learn": "1.7.2"}
-EXACT = all(md.version(p) == v for p, v in PUBLISHED.items())
-ATOL = 0.0 if EXACT else 1e-12
+ATOL = 1e-12
 #: SHA-256 of the bootstrap draw matrix on the synthetic release (200 replicates); must not depend on versions.
 DRAWS_SHA256 = "c5863a450f11"
 
@@ -47,7 +46,7 @@ def test_scoring_matches_golden(case, synthetic):
             ref_df = pd.read_csv(folder / f"{key}.csv")
             got_df = pd.read_csv(pd.io.common.StringIO(value.to_csv(index=False)))
             pd.testing.assert_frame_equal(
-                got_df, ref_df, check_exact=EXACT, rtol=0, atol=ATOL, obj=f"{case.name}/{key}"
+                got_df, ref_df, check_exact=False, rtol=0, atol=ATOL, obj=f"{case.name}/{key}"
             )
 
 

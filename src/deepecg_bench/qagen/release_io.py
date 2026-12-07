@@ -30,7 +30,8 @@ def generator_input(release_dir: str | Path) -> pd.DataFrame:
     meta = pd.read_csv(root / "metadata.csv", low_memory=False)
     labels = pd.read_csv(root / "labels.csv", low_memory=False, dtype=dict.fromkeys(STRING_COLUMNS, str))
     shared = [c for c in labels.columns if c in meta.columns and c != "ecg_id"]
-    df = meta.merge(labels.drop(columns=shared), on="ecg_id", validate="one_to_one").rename(columns=RENAMES)
+    df: pd.DataFrame = meta.merge(labels.drop(columns=shared), on="ecg_id", validate="one_to_one")
+    df = df.rename(columns=RENAMES)
     df["report"] = df["translated_diagnosis"]
     df["original_report"] = df["translated_diagnosis"]
     df["dataset"] = "mhi"
@@ -74,7 +75,8 @@ def regenerate(table: pd.DataFrame, qa: pd.DataFrame) -> pd.DataFrame:
         engine.answer(rows.loc[e], p, c) for e, p, c in zip(out.ecg_id, out.prompt, out.prompt_category, strict=True)
     ]
     out["match"] = out.regenerated == out.generated_answer
-    return out.drop(columns=["ecg_id", "prompt"])
+    result: pd.DataFrame = out.drop(columns=["ecg_id", "prompt"])
+    return result
 
 
 def build_pairs(table: pd.DataFrame, seed: int) -> Iterator[tuple[str, str, str, str]]:

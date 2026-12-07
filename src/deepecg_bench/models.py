@@ -11,8 +11,10 @@ generators the prompt template and decoding settings. Load a model with ``--mode
 from __future__ import annotations
 
 import importlib
+import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
@@ -51,11 +53,22 @@ class Generator(Protocol):
 
 
 def load_model(spec: str, **kwargs: Any) -> Classifier | Generator:
-    """Instantiate ``package.module:Class`` with ``kwargs`` and check that it is a Classifier or a Generator."""
+    """Instantiate ``package.module:Class`` with ``kwargs`` and check that it is a Classifier or a Generator.
+
+    Like ``python -m``, the current directory is searched too, so a model file next to where you run the command works.
+    """
     module_name, _, attr = spec.partition(":")
     if not attr:
         raise ValueError(f"model must be given as package.module:Class, got {spec!r}")
-    model = getattr(importlib.import_module(module_name), attr)(**kwargs)
+    try:
+        module = importlib.import_module(module_name)
+    except ModuleNotFoundError:
+        cwd = str(Path.cwd())
+        if cwd in sys.path:
+            raise
+        sys.path.insert(0, cwd)
+        module = importlib.import_module(module_name)
+    model = getattr(module, attr)(**kwargs)
     if isinstance(model, (Classifier, Generator)):
         return model
     raise TypeError(f"{spec} is neither a Classifier (predict) nor a Generator (answer)")

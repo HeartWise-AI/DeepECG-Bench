@@ -15,3 +15,6 @@ htmlcov/
 *.hea
 api_key*.json
 .env
+
+# local tooling
+.claude/

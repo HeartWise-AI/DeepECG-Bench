@@ -1,64 +1,89 @@
-# DeepECG-Bench evaluation harness
+# DeepECG-Bench
 
-Scores models on the DeepECG-Bench release (MHI 12-lead ECGs, v1.0.0): 77 diagnoses, ECG biomarkers and
-question answering, with patient-level bootstrap confidence intervals. The data itself is distributed separately
-(PhysioNet, credentialed access); this repository holds no patient data.
+Code for the DeepECG-Bench benchmark of 12-lead ECG models: score a model, check a submission, regenerate or build
+question-answer pairs, and (soon) run the published baselines and reproduce the paper.
+
+The benchmark has 25,000 resting 12-lead ECGs from 14,815 patients at the Montreal Heart Institute, with 77 diagnostic
+labels, clinical endpoints (structural heart disease, LVEF of 40% or less, acute coronary occlusion, incident atrial
+fibrillation at 2 and 5 years) and 125,100 question-answer pairs. The data are distributed by PhysioNet under
+credentialed access ([link]). **This repository holds no patient data.**
+
+## Install
 
 ```bash
-pip install -e .
-deepecg-bench selftest --release /path/to/release_v1.0.0          # ground truth must score 1.0 everywhere
-deepecg-bench evaluate --release /path/to/release_v1.0.0 --name my_model \
-    --predictions predictions.parquet --answers answers.parquet --out results/my_model \
-    --labeler /path/to/Bert_diagnosis2classification_En_Fr                # optional, Track E labeler F1
-deepecg-bench table   --results results/*/ --out table.md          # models x tasks
-deepecg-bench compare --a results/model_a --b results/model_b       # paired bootstrap differences
+pip install "deepecg-bench @ git+https://github.com/HeartWise-AI/DeepECG-Bench"          # scoring only
+pip install "deepecg-bench[run,labeler] @ git+https://github.com/HeartWise-AI/DeepECG-Bench"  # + WFDB reader, report labeler
 ```
 
-## Submission files
-- `predictions.parquet` - one row per ECG and output head: `ecg_id`, `head`, `value` (probability or number)
-  - `dx:<class name>` for each of the 77 classes (names as in `label_vocabulary.json`)
-  - `shd`, `lvef_le40`, `acco`, `afib_2y`, `afib_5y` (probabilities); `lvef_pct` (LVEF in %)
-- `answers.parquet` - one row per question: `qa_id`, `answer_text`
+Python 3.10 or newer. The published results were scored with numpy 1.26.4, pandas 2.3.3 and scikit-learn 1.7.2; every
+result records the versions it was scored with.
 
-A submission may cover some tasks only. Within a scored QA category every question counts; a missing or unreadable
-answer scores 0.
+## Quick start
 
-## Tasks (`src/deepecg_bench/tasks_v1.yaml`, hashed into every result)
+```bash
+# 1. check a submission (no data needed)
+deepecg-bench validate --predictions predictions.parquet --answers answers.parquet
+
+# 2. score it on the released folder
+deepecg-bench evaluate --release /path/to/deepecg-bench --name my_model \
+    --predictions predictions.parquet --answers answers.parquet --out results/my_model
+
+# 3. tables and paired comparisons
+deepecg-bench table   --results results/*/ --out table.md
+deepecg-bench compare --a results/model_a --b results/model_b
+```
+
+A submission can cover some tasks only. The formats are in [docs/formats.md](docs/formats.md):
+
+- `predictions.parquet`: one row per ECG and output head, columns `ecg_id, head, value`. Heads are `dx:<class>` for the
+  77 classes, `shd`, `lvef_le40`, `aco`, `afib_2y`, `afib_5y` (higher means more likely) and `lvef_pct` (LVEF in %).
+- `answers.parquet`: one row per question, columns `qa_id, answer_text`.
+
+`evaluate` writes `summary.csv` (every metric with its 95% confidence interval), `summary.md`, `replicates.npz` (the
+bootstrap replicates, for paired comparisons) and `run_manifest.json` (input files by name and SHA-256, versions).
+
+## Tasks and scoring
+
 | Track | Task | Primary metric |
 |---|---|---|
-| A | 77 diagnostic classes | macro-AUROC over classes with >= 20 positive and >= 20 negative ECGs |
-| B | structural heart disease, LVEF <= 40 %, acute coronary occlusion, incident AFib 2 y / 5 y | AUROC (+ AUPRC); LVEF MAE |
-| C | closed questions (13 categories) | item score per category; macro over categories with >= 30 questions |
-| D | structured JSON interpretation | micro-F1 over (key, label) pairs of the requested keys |
-| E | free-text interpretation | BERT-labeler F1: labels read from the generated report vs the released labels (needs `--labeler`); concept micro-F1 between the generated and the reference report |
+| A | 77 diagnostic classes | macro-AUROC over classes with at least 20 positive and 20 negative ECGs |
+| B | structural heart disease, LVEF of 40% or less, acute coronary occlusion, incident AF at 2 and 5 years | AUROC (with AUPRC); LVEF mean absolute error |
+| C | closed questions (12 question types) | item score per type; macro over types with at least 30 questions |
+| D | structured JSON interpretation | micro-F1 over (key, label) pairs |
+| E | free-text interpretation | report-labeler F1 against the released labels; concept F1 against the reference answer |
 
-Models that only produce text get Track B scores from their answers to the matching questions ("text readout").
-Thresholds for decision metrics must be fixed without the release; nothing is tuned on it.
+Every interval comes from one matrix of patient-level bootstrap draws (1,000 replicates, fixed seed) shared by all
+tasks and models, so differences between models are paired. Details: [docs/benchmark.md](docs/benchmark.md).
 
-### How answers are read
-Parsers are strict (`parsers.py`). Yes/No questions are judged on the leading Yes/No; when the reference also names
-findings, the score is the concept F1 within the question's subject (`concepts.py`). LVEF answers must be within
-5 points; AFib risk is low / moderate / high; acute occlusion is judged on yes/no, with completeness and culprit as
-secondary scores; JSON answers are compared by canonical class name over the requested keys.
+Results can be compared only when they have the same `gt_hash` (the released ground-truth files) and `tasks_hash`
+(the task definitions in `src/deepecg_bench/tasks.yaml`).
 
-Stored LVEF values carry float noise (e.g. 40.000001). LVEF thresholds compare at one decimal, so 40.000001 counts
-as 40 % and LVEF <= 40 % has 538 positive ECGs.
+## Question-answer pairs
 
-### Report labeler (Track E)
-`heartwise/Bert_diagnosis2classification_En_Fr` (Hugging Face, public) reads the generated report and returns the 77
-classes, with the per-class thresholds in `labeler_thresholds.json`. Its labels are compared with the released
-labels over 73 classes (Sinusal, Regular, Monomorph and no_qrs are on almost every ECG and are left out); micro-F1 is
-primary, macro-F1 over classes with >= 20 positive ECGs and F1 against the labeler's reading of the reference answer
-are secondary. On the French reports the labeler reproduces the released labels (micro-F1 0.978). The reference
-answers to the report question name the main diagnoses, not every descriptive finding, and score 0.788.
+```bash
+deepecg-bench qa regenerate --release /path/to/deepecg-bench     # answers the released questions again (all identical)
+deepecg-bench qa build --input my_labels.parquet --out my_pairs.parquet   # pairs for your own labelled ECGs
+```
 
-## Statistics
-One matrix of patient draws (seed in `tasks_v1.yaml`, 1,000 replicates) is shared by every task and model, so the
-confidence intervals are patient-level and differences between models are paired. Intervals are percentile intervals.
-Subgroups and sensitivity analyses score `Release.subset(...)` with the same draws, so they stay paired with the main
-analysis.
+The generator is in `src/deepecg_bench/qagen` (provenance in its `__init__.py`).
 
 ## Rules
-- Do not train or tune on the release. Report the training data of every model and its patient overlap with the
-  release (the release ECGs are the test split of their source; no patient has ECGs in any training split).
-- Results are only comparable when `gt_hash` and `tasks_hash` match.
+
+- Do not train, tune or select a model on the benchmark data. Report the training data of every model and any patient
+  overlap with the benchmark.
+- Decision thresholds must be fixed without the benchmark data.
+
+## Development
+
+```bash
+pip install -e ".[dev,run]"
+ruff check . && ruff format --check . && mypy && lint-imports && python tools/check_forbidden.py && pytest
+```
+
+The tests run on a synthetic release (random values, same formats; `tests/data`). Golden outputs in `tests/golden` fix
+the scoring results; a change to them needs a stated reason in [CHANGELOG.md](CHANGELOG.md). See
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License and citation
+
+Code: MIT ([LICENSE](LICENSE)). Data: PhysioNet credentialed licence. Please cite the dataset and the paper ([reference]).

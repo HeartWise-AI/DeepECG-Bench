@@ -1,0 +1,76 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: checks (${{ matrix.deps }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - deps: published        # the versions that scored the published results
+            python: "3.10"
+            pins: "numpy==1.26.4 pandas==2.3.3 scikit-learn==1.7.2 pyarrow==25.0.1 pyyaml==6.0.3"
+          - deps: latest
+            python: "3.12"
+            pins: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,run]" ${{ matrix.pins }}
+      - name: Lint and format
+        run: ruff check . && ruff format --check .
+      - name: Types
+        run: mypy
+      - name: Import contracts
+        run: lint-imports
+      - name: Forbidden strings
+        run: python tools/check_forbidden.py
+      - name: Tests (golden outputs must match exactly)
+        run: pytest
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build and install the wheel in a clean environment
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install dist/*.whl
+      - name: Use the installed package (no source tree)
+        working-directory: /tmp
+        run: |
+          /tmp/clean/bin/deepecg-bench --version
+          /tmp/clean/bin/deepecg-bench validate --spec "$GITHUB_WORKSPACE/tests/data/spec.json" \
+            --predictions "$GITHUB_WORKSPACE/tests/data/submissions/predictions_full.parquet"
+          /tmp/clean/bin/deepecg-bench evaluate --release "$GITHUB_WORKSPACE/tests/data/release" --name smoke \
+            --predictions "$GITHUB_WORKSPACE/tests/data/submissions/predictions_full.parquet" --replicates 20 --out /tmp/out
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks (full history)
+        run: |
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar xz gitleaks
+          ./gitleaks detect --source . --no-banner --redact

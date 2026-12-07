@@ -1,6 +1,13 @@
-"""The scoring code must reproduce the committed golden outputs exactly (synthetic release, no patient data)."""
+"""The scoring code must reproduce the committed golden outputs (synthetic release, no patient data).
+
+With the package versions that scored the published results the outputs must be identical. With other versions the
+bootstrap draws are still checked to be identical, and values may differ only by floating-point rounding (1e-12).
+"""
 
 from __future__ import annotations
+
+import hashlib
+import importlib.metadata as md
 
 import numpy as np
 import pandas as pd
@@ -8,6 +15,12 @@ import pytest
 
 from deepecg_bench.selftest import selftest
 from golden_cases import CASES, GOLDEN, load_synthetic, outputs
+
+PUBLISHED = {"numpy": "1.26.4", "pandas": "2.3.3", "scikit-learn": "1.7.2"}
+EXACT = all(md.version(p) == v for p, v in PUBLISHED.items())
+ATOL = 0.0 if EXACT else 1e-12
+#: SHA-256 of the bootstrap draw matrix on the synthetic release (200 replicates); must not depend on versions.
+DRAWS_SHA256 = "c5863a450f11"
 
 
 @pytest.fixture(scope="module")
@@ -27,11 +40,23 @@ def test_scoring_matches_golden(case, synthetic):
             ref = np.load(folder / f"{key}.npz")
             assert set(ref.files) == set(value)
             for k in ref.files:
-                np.testing.assert_array_equal(value[k], ref[k], err_msg=f"{case.name}/{key}/{k}")
+                np.testing.assert_allclose(
+                    value[k], ref[k], rtol=0, atol=ATOL, equal_nan=True, err_msg=f"{case.name}/{key}/{k}"
+                )
         else:
             ref_df = pd.read_csv(folder / f"{key}.csv")
             got_df = pd.read_csv(pd.io.common.StringIO(value.to_csv(index=False)))
-            pd.testing.assert_frame_equal(got_df, ref_df, check_exact=True, obj=f"{case.name}/{key}")
+            pd.testing.assert_frame_equal(
+                got_df, ref_df, check_exact=EXACT, rtol=0, atol=ATOL, obj=f"{case.name}/{key}"
+            )
+
+
+def test_bootstrap_draws_do_not_depend_on_versions(synthetic):
+    from deepecg_bench.bootstrap import ClusterBootstrap
+
+    release, tasks = synthetic
+    boot = ClusterBootstrap(release.metadata.patient_id, 200, tasks["seed"])
+    assert hashlib.sha256(boot.counts.tobytes()).hexdigest()[:12] == DRAWS_SHA256
 
 
 def test_selftest_passes_on_synthetic_release(synthetic):

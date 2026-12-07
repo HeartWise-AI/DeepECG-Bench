@@ -14,6 +14,7 @@ credentialed access ([link]). **This repository holds no patient data.**
 pip install "deepecg-bench @ git+https://github.com/HeartWise-AI/DeepECG-Bench"          # scoring only
 pip install "deepecg-bench[run,labeler] @ git+https://github.com/HeartWise-AI/DeepECG-Bench"  # + WFDB reader, report labeler
 pip install "deepecg-bench[run,render] @ git+https://github.com/HeartWise-AI/DeepECG-Bench"   # + ECG page images
+pip install "deepecg-bench[judge] @ git+https://github.com/HeartWise-AI/DeepECG-Bench"        # + LLM judge for free-text answers
 ```
 
 Models that read images need the ECG pages: `deepecg-bench render --data DIR --out DIR/pages --workers 8` draws them
@@ -63,6 +64,7 @@ deepecg-bench collect --out runs/my_model --data /path/to/deepecg-bench [--heads
 |---|---|---|
 | `runners/deepecg_sl` | signal | per-class AUROC equal at 2 decimals, 73 of 73 classes |
 | `runners/ecgfounder` | signal | per-class AUROC equal at 2 decimals, 27 of 27 mapped classes |
+| `runners/gem` | page image + signal | 113 of 199 answers identical; answers starting with yes/no unchanged (30 of 30) |
 
 ## Tasks and scoring
 
@@ -88,6 +90,24 @@ deepecg-bench qa build --input my_labels.parquet --out my_pairs.parquet   # pair
 ```
 
 The generator is in `src/deepecg_bench/qagen` (provenance in its `__init__.py`).
+
+## Judge-based scoring of free-text answers
+
+Free-text answers are also scored by the ECG LLM judge (HeartWise-AI/ECG_LLM_Judge, included unchanged in
+`deepecg_bench/judge/vendor`). Each answer is scored as given: findings answers by the judge's ontology F1, and yes/no,
+ECG status, LVEF, AF-risk and coronary answers by comparing what the judge's model reads in the answer with the truth.
+The credentialed package's `results/judge` holds every extraction and reading behind the published judge results, so
+these score offline, without an API key:
+
+```bash
+deepecg-bench judge score --answers answers.parquet --release /path/to/deepecg-bench \
+    --cache /path/to/deepecg-bench/results/judge --subset /path/to/deepecg-bench/results/subsets/generative_ecgs.csv \
+    --name my_model --out results/my_model_judge
+```
+
+For new answers, `deepecg-bench judge fill` (same arguments, `FIREWORKS_API_KEY` set) asks the judge's model for what
+the cache lacks and writes it to a new cache folder; pass both folders to `judge score`. The published results used
+`accounts/fireworks/models/minimax-m3` at temperature 0 (`JUDGE_MODEL`).
 
 ## Rules
 

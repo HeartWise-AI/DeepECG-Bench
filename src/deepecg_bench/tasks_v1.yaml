@@ -1,0 +1,55 @@
+# DeepECG-Bench task definitions, version 1. Frozen before any model is scored; its hash is written into every result.
+version: 1
+seed: 20260809
+bootstrap:
+  replicates: 1000
+  ci: 0.95
+
+# Track A - 77 diagnostic classes (probability outputs, head "dx:<class name>")
+diagnosis:
+  min_positives: 20          # a class enters the macro average only with >= 20 positive and >= 20 negative ECGs
+
+# Track B - ECG biomarkers. label = column of labels.csv; head = prediction head; qa = QA category of the text readout
+biomarkers:
+  shd:
+    label: echonext_shd_binary
+    head: shd
+    qa: structural_heart_disease
+  lvef_le40:
+    label: deepecho_Visually_Estimated_EF
+    round_decimals: 1          # stored values carry float noise (40.000001); compare at one decimal
+    threshold_le: 40           # positive = LVEF <= 40 %
+    head: lvef_le40            # probability head; a model may instead submit lvef_pct (scored as -lvef_pct)
+    qa: lvef
+  acco:
+    label: acs_condition_is_acute
+    head: acco
+    qa: acs_severity
+  afib_2y:
+    label: afib_label_2y
+    head: afib_2y
+    qa: afib_risk
+  afib_5y:
+    label: afib_label_5y
+    head: afib_5y
+    qa: afib_risk
+lvef_regression:
+  label: deepecho_Visually_Estimated_EF
+  head: lvef_pct
+
+# Tracks C-E - question answering
+qa:
+  min_items_for_macro: 30    # categories with fewer pairs are reported but left out of the macro average
+  lvef_tolerance_pct: 5
+  hr_tolerance_bpm: 5
+json:
+  label_keys: [RHYTHM, CONDUCTION, CHAMBER_ENLARGEMENT, INFARCT_ISCHEMIA, PERICARDITIS]
+  hr_key: heart_rate_bpm
+  class_key: ecg_classification
+
+# Track E - BERT report labeler (labeler.py; optional, needs torch + transformers). The labeler reads the generated
+# report; its labels are compared with the released labels (primary) and with the labeler's reading of the reference
+# answer (secondary). Descriptor classes present on almost every ECG are left out, as in the DeepECG-Tok scoring.
+labeler:
+  categories: [interpretation]
+  exclude_classes: [Sinusal, Regular, Monomorph, no_qrs]

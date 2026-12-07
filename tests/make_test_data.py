@@ -18,6 +18,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+from deepecg_bench.spec import build_spec
 from golden_cases import (
     CASES,
     RELEASE,
@@ -30,6 +31,16 @@ from golden_cases import (
 )
 from synthetic import build
 
+SPEC = RELEASE.parent / "spec.json"
+
+
+def write_spec() -> None:
+    """Spec of the synthetic release, with a small named question set (all questions of the first 60 ECGs)."""
+    release, _ = load_synthetic()
+    first = sorted(release.metadata.index)[:60]
+    subset = release.qa.index[release.qa.ecg_id.isin(first)]
+    SPEC.write_text(build_spec(RELEASE, {"generative_1k": subset}).to_json())
+
 
 def main() -> None:
     ap = argparse.ArgumentParser()
@@ -39,6 +50,7 @@ def main() -> None:
     )
     a = ap.parse_args()
     if a.golden_only:
+        write_spec()
         release, tasks = load_synthetic()
         for case in CASES:
             write_golden(case.name, outputs(case.run(release, tasks)))
@@ -47,6 +59,7 @@ def main() -> None:
     if RELEASE.exists():
         shutil.rmtree(RELEASE)
     build(RELEASE, a.vocabulary)
+    write_spec()
     release, tasks = load_synthetic()
     SUBMISSIONS.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(11)

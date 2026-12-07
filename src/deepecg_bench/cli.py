@@ -7,6 +7,8 @@ Each command only parses arguments and calls one library function; the logic liv
     deepecg-bench selftest --release DIR
     deepecg-bench table    --results DIR [DIR ...] [--out table.md]
     deepecg-bench compare  --a DIR --b DIR
+    deepecg-bench validate [--predictions P] [--answers A] [--release DIR] [--set full|generative_1k]
+    deepecg-bench spec     --release DIR --out spec.json [--question-set NAME=FILE]
     deepecg-bench qa regenerate --release DIR
     deepecg-bench qa build (--release DIR | --input TABLE) --out pairs.parquet [--seed N]
 """
@@ -88,6 +90,35 @@ def cmd_compare(args: argparse.Namespace) -> None:
     print(out.to_string(index=False, float_format=lambda v: f"{v:.4f}"))
 
 
+def cmd_validate(args: argparse.Namespace) -> None:
+    from .spec import load_spec
+    from .validate import has_errors, validate_answers, validate_predictions
+
+    spec = load_spec(args.spec)
+    release = load_release(args.release) if args.release else None
+    problems = []
+    predictions, answers = _read(args.predictions), _read(args.answers)
+    if predictions is not None:
+        problems += validate_predictions(predictions, spec, release)
+    if answers is not None:
+        problems += validate_answers(answers, spec, release, args.set)
+    print("\n".join(map(str, problems)) if problems else "no problems found")
+    sys.exit(1 if has_errors(problems) else 0)
+
+
+def cmd_spec(args: argparse.Namespace) -> None:
+    from .spec import build_spec
+
+    sets: dict[str, list[str]] = {}
+    for item in args.question_set or []:
+        name, path = item.split("=", 1)
+        table = _read(path)
+        assert table is not None
+        sets[name] = table["qa_id"].astype(str).tolist()
+    Path(args.out).write_text(build_spec(args.release, sets, args.tasks).to_json())
+    print(f"spec written to {args.out}")
+
+
 def cmd_qa_regenerate(args: argparse.Namespace) -> None:
     from .qagen.release_io import generator_input, regenerate
 
@@ -153,6 +184,21 @@ def build_parser() -> argparse.ArgumentParser:
     cp.add_argument("--a", required=True)
     cp.add_argument("--b", required=True)
     cp.set_defaults(func=cmd_compare)
+
+    v = sub.add_parser("validate", help="check a submission (no labels needed unless --release is given)")
+    v.add_argument("--predictions")
+    v.add_argument("--answers")
+    v.add_argument("--release", help="a released folder: check exactly what scoring requires")
+    v.add_argument("--set", default="full", help="question set the answers are meant for (full, generative_1k)")
+    v.add_argument("--spec", help="spec file (default: the packaged one)")
+    v.set_defaults(func=cmd_validate)
+
+    sp = sub.add_parser("spec", help="write the label-free spec of a release folder")
+    sp.add_argument("--release", required=True)
+    sp.add_argument("--out", required=True)
+    sp.add_argument("--question-set", action="append", help="NAME=FILE with a qa_id column (repeatable)")
+    sp.add_argument("--tasks")
+    sp.set_defaults(func=cmd_spec)
 
     qa = sub.add_parser("qa", help="question-answer generation").add_subparsers(dest="qa_cmd", required=True)
     rg = qa.add_parser("regenerate", help="answer the released questions again and compare")

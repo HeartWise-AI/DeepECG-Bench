@@ -64,7 +64,8 @@ deepecg-bench collect --out runs/my_model --data /path/to/deepecg-bench [--heads
 |---|---|---|
 | `runners/deepecg_sl` | signal | per-class AUROC equal at 2 decimals, 73 of 73 classes |
 | `runners/ecgfounder` | signal | per-class AUROC equal at 2 decimals, 27 of 27 mapped classes |
-| `runners/gem` | page image + signal | 113 of 199 answers identical; answers starting with yes/no unchanged (30 of 30) |
+| `runners/gem` | page image + signal | 113 of 199 answers identical (median ROUGE-L to the published answer 1.00) |
+| `runners/medgemma_4b` | page image | 11 of 199 answers identical (median ROUGE-L 0.58): drawn pages change its answers |
 
 ## Tasks and scoring
 

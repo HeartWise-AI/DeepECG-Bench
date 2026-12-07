@@ -28,7 +28,7 @@ On 199 questions of the generative set (stratified by question category):
 | check | input | result |
 |---|---|---|
 | fidelity | released float32 arrays + the pages behind the published run (server) | identical answers for 199 of 199 questions |
-| public | PhysioNet WFDB records + pages drawn by `deepecg-bench render` | identical answers for 113 of 199 questions; where both answers start with yes or no, the same for 30 of 30; on the 74 yes/no questions, correct 21 times (published run: 20) |
+| public | PhysioNet WFDB records + pages drawn by `deepecg-bench render` | identical answers for 113 of 199 questions; ROUGE-L between the new and the published answer: median 1.00 (interquartile range 0.77-1.00); where both answers start with yes or no, the same for 30 of 30 |
 
 The pages drawn from the released waveforms show the traces at a slightly different height (one amplitude factor per
 ECG, see `deepecg-bench render`), and the released waveforms are rounded to 1 uV. Greedy decoding turns these small

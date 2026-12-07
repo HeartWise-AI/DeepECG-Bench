@@ -20,3 +20,9 @@ ground-truth files) and `tasks_hash` (`tasks.yaml`); a change to either is liste
 - New commands: `validate`, `spec`, `qa regenerate`, `qa build`, `--version`.
 - Run manifests record input files by name and SHA-256 (no paths) and the package versions.
 - Tests on a synthetic release with golden outputs; ruff, mypy, import-linter and a forbidden-strings check.
+- Model runs: `run` and `collect` (classifier and generator protocols, resumable sharded runs), runners for
+  DeepECG-SL, ECGFounder, GEM-7B and MedGemma-4B, each checked against the published run.
+- `render`: ECG page images from the WFDB records (the DeepECG-PNG training renderer, unchanged).
+- `judge score` and `judge fill`: the ECG LLM judge (HeartWise-AI/ECG_LLM_Judge @eeca37c, unchanged) with the reader
+  routes of the published judge results; offline scoring from the credentialed package's judge cache reproduces the
+  published judge summaries of all 11 generative models.

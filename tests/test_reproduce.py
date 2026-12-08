@@ -1,4 +1,4 @@
-"""reproduce/reproduce.py and reproduce/check.py on a synthetic package (classifier and judge steps)."""
+"""reproduce/reproduce.py and reproduce/check.py on a synthetic outputs folder (classifier and judge steps)."""
 
 from __future__ import annotations
 
@@ -25,35 +25,43 @@ def _load(name: str):
 
 
 @pytest.fixture
-def package(tmp_path):
+def outputs(tmp_path):
+    """A synthetic baseline-outputs folder in the inference-package layout."""
     from deepecg_bench.judge import JudgeCache, fill
     from test_judge import FakeProvider
 
-    data = tmp_path / "pkg"
-    shutil.copytree(RELEASE, data)
-    res = data / "results"
-    (res / "predictions").mkdir(parents=True)
-    (res / "answers").mkdir()
-    (res / "subsets").mkdir()
-    pd.read_parquet(ROOT / "tests/data/submissions/predictions_full.parquet").to_csv(
-        res / "predictions/model_a.csv.gz", index=False
+    root = tmp_path / "outputs"
+    (root / "classifiers/model_a").mkdir(parents=True)
+    (root / "generative/model_b").mkdir(parents=True)
+    (root / "subsets").mkdir()
+    shutil.copyfile(
+        ROOT / "tests/data/submissions/predictions_full.parquet", root / "classifiers/model_a/predictions.parquet"
     )
     qa = pd.read_parquet(RELEASE / "qa_pairs.parquet")
-    answers = qa[["qa_id"]].assign(answer_text=qa.generated_answer)
-    answers.to_csv(res / "answers/model_b.csv.gz", index=False)
+    answers = qa[["qa_id"]].assign(answer_text=qa.generated_answer, n_new_tokens=1)
+    answers.to_parquet(root / "generative/model_b/answers.parquet", index=False)
     subset = sorted(qa.ecg_id.unique())[:50]
-    pd.DataFrame({"ecg_id": subset}).to_csv(res / "subsets/generative_ecgs.csv", index=False)
+    pd.DataFrame({"ecg_id": subset}).to_csv(root / "subsets/generative_ecgs.csv", index=False)
     pd.DataFrame(
-        {"model": ["model_a", "model_b"], "file": ["predictions/model_a.csv.gz", "answers/model_b.csv.gz"]}
-    ).to_csv(res / "models.csv", index=False)
-    fill(answers.set_index("qa_id").answer_text, data, JudgeCache(), res / "judge", FakeProvider(), subset, workers=2)
-    return data
+        {"model": ["model_a", "model_b"], "type": ["classifier", "generator"],
+         "folder": ["classifiers/model_a", "generative/model_b"]}
+    ).to_csv(root / "models.csv", index=False)  # fmt: skip
+    fill(
+        answers.set_index("qa_id").answer_text,
+        RELEASE,
+        JudgeCache(),
+        root / "judge_cache",
+        FakeProvider(),
+        subset,
+        workers=2,
+    )
+    return root
 
 
-def test_reproduce_and_check(package, tmp_path, monkeypatch, capsys):
+def test_reproduce_and_check(outputs, tmp_path, monkeypatch):
     reproduce, check = _load("reproduce"), _load("check")
     out = tmp_path / "out"
-    reproduce.run(package, out, ["classifiers", "judge", "table"], labeler="", resent=False, workers=1, jobs=2)
+    reproduce.run(RELEASE, outputs, out, ["classifiers", "judge", "table"], labeler="", resent=False, workers=1, jobs=2)
     assert (out / "results/model_a/summary.csv").exists() and (out / "judge/model_b/judge_summary.csv").exists()
     assert (out / "main_table.md").exists()
     expected = tmp_path / "expected"

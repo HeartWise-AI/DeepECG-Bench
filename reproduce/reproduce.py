@@ -1,19 +1,25 @@
-"""Reproduce the published baseline results from the credentialed package (no model runs, no API calls).
+"""Reproduce the published baseline results from the baseline outputs (no model runs, no API calls).
 
-Uses only the package (`results/` holds every baseline's outputs and the judge cache) and the commands of this
-repository, exactly as a user runs them:
+Needs two folders:
+  --data     the DeepECG-Bench dataset (PhysioNet package): ECGs, labels, questions;
+  --outputs  the baseline outputs: the inference package of the authors (internal, not part of the PhysioNet release),
+             with models.csv, classifiers/<model>/predictions.parquet, generative/<model>/answers.parquet, subsets/ and
+             judge_cache/.
+It runs the commands of this repository, exactly as a user runs them:
 
-  classifiers  deepecg-bench evaluate --predictions results/predictions/<model>.csv.gz      -> OUT/results/<model>
-  deepecg_tok  deepecg-bench evaluate --answers results/answers/deepecg_tok.csv.gz --labeler  -> OUT/results/deepecg_tok
-  judge        deepecg-bench judge score (generative subset, offline from results/judge)     -> OUT/judge/<model>
-  lexical      deepecg-bench lexical (generative subset)                                     -> OUT/lexical/<model>
-  table        deepecg-bench table over OUT/results                                         -> OUT/main_table.md
+  classifiers  deepecg-bench evaluate --predictions classifiers/<model>/predictions.parquet -> OUT/results/<model>
+  deepecg_tok  deepecg-bench evaluate --answers generative/deepecg_tok/answers.parquet --labeler
+                                                                             -> OUT/results/deepecg_tok
+  judge        deepecg-bench judge score (generative subset, offline from judge_cache/)        -> OUT/judge/<model>
+  lexical      deepecg-bench lexical (generative subset)                                       -> OUT/lexical/<model>
+  table        deepecg-bench table over OUT/results                                           -> OUT/main_table.md
 
 Then `python reproduce/check.py --out OUT` compares every number with the published ones (reproduce/expected).
 
     pip install -e ".[run,labeler,judge,lexical]"
     python -m nltk.downloader punkt punkt_tab wordnet omw-1.4
-    python reproduce/reproduce.py --data /path/to/deepecg-bench --out reproduced [--steps classifiers,judge] [--jobs 8]
+    python reproduce/reproduce.py --data /path/to/deepecg-bench --outputs /path/to/deepecg-bench-inference \
+        --out reproduced [--steps classifiers,judge] [--jobs 8]
 """
 
 from __future__ import annotations
@@ -27,27 +33,29 @@ from deepecg_bench.cli import main as cli
 
 STEPS = ("classifiers", "deepecg_tok", "judge", "lexical", "table")
 LABELER = "heartwise/Bert_diagnosis2classification_En_Fr"
+OUTPUT_FILE = {"classifier": "predictions.parquet", "generator": "answers.parquet"}
 
 
-def commands(data: Path, out: Path, steps: list[str], labeler: str, resent: bool, workers: int) -> list[list[str]]:
+def commands(
+    data: Path, outputs: Path, out: Path, steps: list[str], labeler: str, resent: bool, workers: int
+) -> list[list[str]]:
     """The command lines of the scoring steps (the table step runs after them)."""
-    models = pd.read_csv(data / "results" / "models.csv")
-    subset = str(data / "results" / "subsets" / "generative_ecgs.csv")
+    models = pd.read_csv(outputs / "models.csv")
+    subset = str(outputs / "subsets" / "generative_ecgs.csv")
     release = ["--release", str(data)]
     cmds: list[list[str]] = []
-    if "deepecg_tok" in steps:
-        tok = str(data / "results" / "answers" / "deepecg_tok.csv.gz")
-        cmds.append(["evaluate", *release, "--name", "deepecg_tok", "--answers", tok, "--labeler", labeler,
-                     "--out", str(out / "results" / "deepecg_tok")])  # fmt: skip
-    for m, f in zip(models.model, models.file, strict=True):
-        path = str(data / "results" / f)
-        if f.startswith("predictions/") and "classifiers" in steps:
+    for m, kind, folder in zip(models.model, models.type, models.folder, strict=True):
+        path = str(outputs / folder / OUTPUT_FILE[kind])
+        if kind == "generator" and m == "deepecg_tok" and "deepecg_tok" in steps:
+            cmds.append(["evaluate", *release, "--name", m, "--answers", path, "--labeler", labeler,
+                         "--out", str(out / "results" / m)])  # fmt: skip
+        if kind == "classifier" and "classifiers" in steps:
             cmds.append(["evaluate", *release, "--name", m, "--predictions", path, "--out", str(out / "results" / m)])
-        if f.startswith("answers/") and "judge" in steps:
-            cmds.append(["judge", "score", "--answers", path, *release, "--cache", str(data / "results" / "judge"),
+        if kind == "generator" and "judge" in steps:
+            cmds.append(["judge", "score", "--answers", path, *release, "--cache", str(outputs / "judge_cache"),
                          "--subset", subset, "--name", m, "--out", str(out / "judge" / m)]
                         + (["--resent"] if resent else []))  # fmt: skip
-        if f.startswith("answers/") and "lexical" in steps:
+        if kind == "generator" and "lexical" in steps:
             cmds.append(["lexical", "--answers", path, *release, "--subset", subset, "--name", m,
                          "--out", str(out / "lexical" / m), "--workers", str(workers)])  # fmt: skip
     return cmds
@@ -59,8 +67,17 @@ def _run_one(argv: list[str]) -> str:
     return argv[argv.index("--name") + 1]
 
 
-def run(data: Path, out: Path, steps: list[str], labeler: str, resent: bool, workers: int, jobs: int = 1) -> None:
-    cmds = commands(data, out, steps, labeler, resent, workers)
+def run(
+    data: Path,
+    outputs: Path,
+    out: Path,
+    steps: list[str],
+    labeler: str,
+    resent: bool,
+    workers: int,
+    jobs: int = 1,
+) -> None:
+    cmds = commands(data, outputs, out, steps, labeler, resent, workers)
     if jobs > 1:
         from concurrent.futures import ProcessPoolExecutor
 
@@ -76,7 +93,8 @@ def run(data: Path, out: Path, steps: list[str], labeler: str, resent: bool, wor
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--data", required=True, type=Path, help="the credentialed package folder")
+    ap.add_argument("--data", required=True, type=Path, help="the DeepECG-Bench dataset folder (PhysioNet package)")
+    ap.add_argument("--outputs", required=True, type=Path, help="the baseline outputs folder (inference package)")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--steps", default=",".join(STEPS), help=f"comma-separated subset of {', '.join(STEPS)}")
     ap.add_argument("--labeler", default=LABELER, help="report labeler (Hugging Face id or local folder)")
@@ -88,7 +106,7 @@ def main() -> None:
     unknown = set(steps) - set(STEPS)
     if unknown:
         ap.error(f"unknown steps {sorted(unknown)}")
-    run(a.data, a.out, steps, a.labeler, a.resent, a.workers, a.jobs)
+    run(a.data, a.outputs, a.out, steps, a.labeler, a.resent, a.workers, a.jobs)
 
 
 if __name__ == "__main__":

@@ -97,17 +97,18 @@ The generator is in `src/deepecg_bench/qagen` (provenance in its `__init__.py`).
 Free-text answers are also scored by the ECG LLM judge (HeartWise-AI/ECG_LLM_Judge, included unchanged in
 `deepecg_bench/judge/vendor`). Each answer is scored as given: findings answers by the judge's ontology F1, and yes/no,
 ECG status, LVEF, AF-risk and coronary answers by comparing what the judge's model reads in the answer with the truth.
-The credentialed package's `results/judge` holds every extraction and reading behind the published judge results, so
-these score offline, without an API key:
+Judge outputs are cached by content: a cache folder holds the extractions and readings already made, and `judge score`
+uses only the cache (offline, no API key). For new answers, `deepecg-bench judge fill` (`FIREWORKS_API_KEY` set) asks
+the judge's model for what the cache lacks and writes it to a cache folder; then score:
 
 ```bash
-deepecg-bench judge score --answers answers.parquet --release /path/to/deepecg-bench \
-    --cache /path/to/deepecg-bench/results/judge --subset /path/to/deepecg-bench/results/subsets/generative_ecgs.csv \
-    --name my_model --out results/my_model_judge
+deepecg-bench judge fill  --answers answers.parquet --release /path/to/deepecg-bench --out my_judge_cache
+deepecg-bench judge score --answers answers.parquet --release /path/to/deepecg-bench --cache my_judge_cache \
+    [--subset generative_ecgs.csv] --name my_model --out results/my_model_judge
 ```
 
-For new answers, `deepecg-bench judge fill` (same arguments, `FIREWORKS_API_KEY` set) asks the judge's model for what
-the cache lacks and writes it to a new cache folder; pass both folders to `judge score`. The published results used
+The cache behind the published judge results is part of the authors' baseline outputs (see `reproduce/`), not of the
+PhysioNet release. The published results used
 `accounts/fireworks/models/minimax-m3` at temperature 0 (`JUDGE_MODEL`).
 
 ## Rules

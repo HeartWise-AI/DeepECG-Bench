@@ -1,7 +1,8 @@
 """The judge cache: findings extracted from texts and readings of answers, keyed by content.
 
-A cache folder holds the files of the credentialed package (``results/judge/findings.csv.gz`` and ``readers.csv.gz``)
-and/or the files that ``deepecg-bench judge fill`` writes (``findings.jsonl``, ``readers.jsonl``). Several folders can
+A cache folder holds ``findings.csv.gz`` and ``readers.csv.gz`` (the cache of the published judge results, in the
+authors' baseline outputs) and/or the files that ``deepecg-bench judge fill`` writes (``findings.jsonl``,
+``readers.jsonl``). Several folders can
 be stacked; a later folder wins for the same key. Keys: ``rules.text_key`` and ``rules.reader_key``.
 """
 

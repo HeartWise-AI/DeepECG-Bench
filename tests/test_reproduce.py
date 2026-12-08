@@ -58,12 +58,12 @@ def test_reproduce_and_check(package, tmp_path, monkeypatch, capsys):
     assert (out / "main_table.md").exists()
     expected = tmp_path / "expected"
     expected.mkdir()
-    pd.read_csv(out / "results/model_a/summary.csv").to_csv(expected / "results_summary.csv", index=False)
-    pd.read_csv(out / "judge/model_b/judge_summary.csv").to_csv(expected / "judge_summary.csv", index=False)
+    shutil.copyfile(out / "results/model_a/summary.csv", expected / "results_summary.csv")  # exact copies
+    shutil.copyfile(out / "judge/model_b/judge_summary.csv", expected / "judge_summary.csv")
     pd.DataFrame(columns=["model", "category"]).to_csv(expected / "lexical_summary.csv", index=False)
     monkeypatch.setattr(check, "EXPECTED", expected)
     assert check.compare("results_summary.csv", out, 0.0) and check.compare("judge_summary.csv", out, 0.0)
-    s = pd.read_csv(expected / "results_summary.csv")
+    s = pd.read_csv(expected / "results_summary.csv", float_precision="round_trip")
     s.loc[0, "estimate"] += 1e-9
     s.to_csv(expected / "results_summary.csv", index=False)
     assert not check.compare("results_summary.csv", out, 0.0) and check.compare("results_summary.csv", out, 1e-6)

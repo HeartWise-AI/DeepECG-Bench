@@ -1,14 +1,20 @@
-# Python
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 *.egg-info/
-.ipynb_checkpoints/
-
-# Secrets / env
+build/
+dist/
+.venv/
+.coverage
+htmlcov/
+# never commit data, outputs or keys
+*.npy
+*.dat
+*.hea
+api_key*.json
 .env
-.env.*
-*.key
 
-# OS / editor
-.DS_Store
-*.swp
+# local tooling
+.claude/

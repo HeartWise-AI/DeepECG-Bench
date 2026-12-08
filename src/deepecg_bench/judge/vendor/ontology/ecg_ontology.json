@@ -1,0 +1,1096 @@
+{
+  "rhythm": {
+    "Sinusal": [
+      "sinus rhythm",
+      "normal sinus rhythm",
+      "nsr",
+      "sinusal",
+      "normal ecg",
+      "normal",
+      "normal sinus",
+      "sinus"
+    ],
+    "Sinus tachycardia": [
+      "sinus tachycardia",
+      "sinus tachy",
+      "st with sinus tachycardia"
+    ],
+    "Sinus bradycardia": [
+      "sinus bradycardia",
+      "sinus brady"
+    ],
+    "Regular": [
+      "regular rhythm",
+      "regular"
+    ],
+    "Monomorph": [
+      "monomorph",
+      "monomorphic"
+    ],
+    "Afib": [
+      "atrial fibrillation",
+      "afib",
+      "a-fib",
+      "af",
+      "afib with rapid ventricular response",
+      "afib with rvr",
+      "atrial fibrillation with rapid ventricular response",
+      "atrial fibrillation with slow ventricular response"
+    ],
+    "Atrial flutter": [
+      "atrial flutter",
+      "aflutter",
+      "a-flutter",
+      "atrial flutter with variable a-v block"
+    ],
+    "Ventricular tachycardia": [
+      "ventricular tachycardia",
+      "vtach",
+      "vt",
+      "v-tach"
+    ],
+    "Ventricular Rhythm": [
+      "ventricular rhythm",
+      "idioventricular rhythm",
+      "accelerated idioventricular rhythm"
+    ],
+    "Supraventricular tachycardia": [
+      "supraventricular tachycardia",
+      "svt",
+      "s-vt"
+    ],
+    "Junctional rhythm": [
+      "junctional rhythm",
+      "junctional",
+      "accelerated junctional rhythm"
+    ],
+    "Bradycardia": [
+      "bradycardia",
+      "slow heart rate"
+    ],
+    "Tachycardia": [
+      "tachycardia",
+      "fast heart rate"
+    ],
+    "Atrial tachycardia (>= 100 BPM)": [
+      "atrial tachycardia",
+      "atrial tachy"
+    ],
+    "Ectopic atrial rhythm (< 100 BPM)": [
+      "ectopic atrial rhythm",
+      "atrial ectopy",
+      "atrial rhythm"
+    ],
+    "Premature ventricular complex": [
+      "pvc",
+      "premature ventricular contractions",
+      "ventricular ectopy",
+      "premature ventricular complex",
+      "premature ventricular complexes",
+      "ventricular premature beat",
+      "ventricular premature beats",
+      "ventricular premature beat(s)",
+      "ventricular extrasystole",
+      "ventricular extrasystoles",
+      "ventricular ectopic beat",
+      "ventricular ectopic beats",
+      "ventricular premature complex",
+      "ventricular bigeminy",
+      "ventricular trigeminy",
+      "ventricular couplet",
+      "pvc(s)",
+      "pvcs",
+      "ventricular extrasystole(s)",
+      "ventricular premature complexes",
+      "frequent pvcs",
+      "multifocal pvcs",
+      "pvcs (multifocal)",
+      "premature ventricular contractions (pvcs)"
+    ],
+    "Premature atrial complex": [
+      "pac",
+      "premature atrial contractions",
+      "atrial ectopy",
+      "premature atrial complex",
+      "premature atrial complexes",
+      "atrial premature beat",
+      "atrial premature beats",
+      "atrial extrasystole",
+      "supraventricular extrasystoles",
+      "supraventricular extrasystole",
+      "atrial premature beat(s)",
+      "atrial bigeminy",
+      "pac(s)",
+      "pacs",
+      "atrial extrasystole(s)",
+      "atrial extrasystoles",
+      "atrial premature complex",
+      "atrial premature complexes",
+      "premature atrial contractions (pacs)",
+      "premature atrial contraction (pac)",
+      "premature atrial contraction(s)",
+      "premature atrial contraction",
+      "supraventricular premature beat(s)",
+      "supraventricular extrasystole(s)"
+    ],
+    "Irregularly irregular": [
+      "irregularly irregular",
+      "irregular rhythm",
+      "irregularly irregular rhythm"
+    ],
+    "Regularly irregular": [
+      "regularly irregular",
+      "regular irregular",
+      "regularly irregular rhythm"
+    ],
+    "Polymorph": [
+      "polymorph",
+      "polymorphic"
+    ],
+    "Ventricular paced": [
+      "ventricular paced",
+      "ventricular pacing",
+      "ventricular pacemaker",
+      "ventricular paced rhythm",
+      "pacemaker rhythm",
+      "paced rhythm",
+      "electronic pacemaker",
+      "electronically paced rhythm"
+    ],
+    "Sinus arrhythmia": [
+      "sinus arrhythmia",
+      "respiratory sinus arrhythmia"
+    ],
+    "Ectopic atrial bradycardia": [
+      "ectopic atrial bradycardia",
+      "possible ectopic atrial bradycardia"
+    ],
+    "Undetermined rhythm": [
+      "undetermined rhythm",
+      "unclassified rhythm"
+    ],
+    "Atrial paced": [
+      "atrial paced",
+      "atrial pacing",
+      "atrial pacemaker",
+      "atrial paced rhythm"
+    ],
+    "Dual-chamber paced": [
+      "dual-chamber paced",
+      "dual chamber pacemaker",
+      "ddd pacemaker",
+      "av sequential pacing",
+      "a-v sequential pacemaker",
+      "sequential pacemaker (dual chamber)",
+      "atrial-ventricular dual-paced rhythm"
+    ],
+    "Demand pacing": [
+      "demand pacing",
+      "demand pacemaker",
+      "demand paced rhythm"
+    ],
+    "Atrial-sensed ventricular-paced": [
+      "atrial-sensed ventricular-paced rhythm",
+      "atrial sensed ventricular paced",
+      "vdd pacing"
+    ],
+    "LV pacing": [
+      "lv pacing",
+      "left ventricular pacing",
+      "lv pacemaker"
+    ]
+  },
+  "conduction": {
+    "1st degree AV block": [
+      "first degree av block",
+      "1st degree av block",
+      "pr prolongation",
+      "1st degree a-v block",
+      "first degree a-v block",
+      "borderline 1st degree a-v block",
+      "borderline 1st degree av block",
+      "prolonged pr interval"
+    ],
+    "2nd degree AV block - mobitz 1": [
+      "second degree av block mobitz 1",
+      "mobitz 1",
+      "wenckebach",
+      "2nd degree av block",
+      "2nd degree av block (mobitz i/wenckebach)",
+      "variable av block",
+      "variable a-v block",
+      "2:1 av block"
+    ],
+    "2nd degree AV block - mobitz 2": [
+      "second degree av block mobitz 2",
+      "mobitz 2"
+    ],
+    "Third Degree AV Block": [
+      "third degree av block",
+      "complete av block",
+      "3rd degree av block",
+      "complete heart block"
+    ],
+    "Left bundle branch block": [
+      "lbbb",
+      "left bundle branch block",
+      "left bundle block",
+      "complete left bundle branch block",
+      "complete lbbb"
+    ],
+    "Right bundle branch block": [
+      "rbbb",
+      "right bundle branch block",
+      "right bundle block",
+      "complete right bundle branch block",
+      "complete rbbb"
+    ],
+    "Incomplete right bundle branch block": [
+      "incomplete rbbb",
+      "incomplete right bundle branch block",
+      "partial right bundle branch block",
+      "right bundle branch block (incomplete)"
+    ],
+    "Incomplete left bundle branch block": [
+      "incomplete lbbb",
+      "incomplete left bundle branch block",
+      "partial left bundle branch block",
+      "left bundle branch block (incomplete)"
+    ],
+    "Left anterior fascicular block": [
+      "lafb",
+      "left anterior fascicular block",
+      "left anterior hemiblock",
+      "lahb"
+    ],
+    "Left posterior fascicular block": [
+      "lpfb",
+      "left posterior fascicular block",
+      "left posterior hemiblock",
+      "lphb"
+    ],
+    "Bifascicular block": [
+      "bifascicular block",
+      "bifascicular"
+    ],
+    "Nonspecific intraventricular conduction delay": [
+      "nonspecific intraventricular conduction delay",
+      "ivcd",
+      "nonspecific intraventricular conduction disturbance",
+      "non-specific intraventricular conduction disturbance",
+      "non-specific intraventricular conduction delay",
+      "nonspecific intraventricular conduction disorder",
+      "iv conduction defect",
+      "iv conduction delay",
+      "intraventricular conduction delay",
+      "intraventricular conduction defect"
+    ],
+    "Wolff-Parkinson-White (Pre-excitation syndrome)": [
+      "wpw",
+      "wolff parkinson white",
+      "preexcitation",
+      "delta wave",
+      "ventricular pre-excitation"
+    ],
+    "Delta wave": [
+      "delta wave",
+      "preexcitation"
+    ],
+    "Prolonged QT": [
+      "prolonged qt",
+      "long qt",
+      "qt prolongation",
+      "prolonged qt interval",
+      "long qtc interval",
+      "long qtc",
+      "prolonged qtc",
+      "prolonged qtc interval"
+    ],
+    "Short PR interval": [
+      "short pr interval",
+      "short pr",
+      "pr shortening"
+    ],
+    "U wave": [
+      "u wave",
+      "u waves"
+    ],
+    "Left axis deviation": [
+      "left axis deviation",
+      "lad",
+      "leftward axis",
+      "left axis"
+    ],
+    "Right axis deviation": [
+      "right axis deviation",
+      "rad",
+      "rightward axis",
+      "right axis"
+    ],
+    "Right superior axis": [
+      "right superior axis",
+      "extreme right axis",
+      "northwest axis"
+    ],
+    "Indeterminate axis": [
+      "indeterminate axis",
+      "indeterminate electrical axis",
+      "axis indeterminate"
+    ],
+    "RBBB and LAFB": [
+      "rbbb and lafb",
+      "right bundle branch block and left anterior fascicular block",
+      "rbbb with lafb",
+      "rbbb + lafb"
+    ],
+    "RBBB and LPFB": [
+      "rbbb and lpfb",
+      "right bundle branch block and left posterior fascicular block",
+      "rbbb with lpfb",
+      "rbbb + lpfb"
+    ],
+    "Nonspecific IVCD with LAD": [
+      "nonspecific ivcd with lad",
+      "ivcd with left axis deviation",
+      "intraventricular conduction delay with left axis deviation"
+    ]
+  },
+  "chamber": {
+    "Left atrial enlargement": [
+      "lae",
+      "left atrial enlargement",
+      "left atrial dilatation",
+      "left atrial abnormality",
+      "possible left atrial abnormality",
+      "probable left atrial enlargement",
+      "possible left atrial enlargement"
+    ],
+    "Right atrial enlargement": [
+      "rae",
+      "right atrial enlargement",
+      "right atrial dilatation",
+      "right atrial abnormality"
+    ],
+    "Bi-atrial enlargement": [
+      "bi-atrial enlargement",
+      "biatrial enlargement",
+      "biatrial abnormality"
+    ],
+    "Left ventricular hypertrophy": [
+      "lvh",
+      "left ventricular hypertrophy",
+      "left ventricular enlargement",
+      "possible left ventricular hypertrophy",
+      "lvh with secondary repolarization abnormality",
+      "lvh with secondary repol abnrm",
+      "lvh with ivcd and secondary repol abnrm",
+      "left ventricular hypertrophy with repolarization abnormality",
+      "lvh with repolarization abnormality",
+      "lvh with secondary st-t changes",
+      "lvh with strain",
+      "left ventricular hypertrophy with strain",
+      "borderline left ventricular hypertrophy",
+      "left ventricular hypertrophy (borderline)"
+    ],
+    "Right ventricular hypertrophy": [
+      "rvh",
+      "right ventricular hypertrophy",
+      "right ventricular enlargement",
+      "borderline right ventricular hypertrophy",
+      "possible right ventricular hypertrophy",
+      "increased r/s ratio in v1"
+    ],
+    "RaVL > 11 mm": [
+      "raVL > 11 mm",
+      "raVL > 11mm"
+    ],
+    "SV1 + RV5 or RV6 > 35 mm": [
+      "SV1 + RV5 > 35 mm",
+      "SV1 + RV6 > 35 mm"
+    ],
+    "RV1 + SV6 > 11 mm": [
+      "RV1 + SV6 > 11 mm",
+      "RV1 + SV6 > 11mm"
+    ],
+    "R/S ratio in V1-V2 >1": [
+      "R/S ratio V1-V2 >1",
+      "R/S ratio >1"
+    ]
+  },
+  "pericarditis": {
+    "Acute pericarditis": [
+      "acute pericarditis",
+      "pericarditis",
+      "pericardial inflammation"
+    ]
+  },
+  "infarct_ischemia": {
+    "Acute MI": [
+      "acute mi",
+      "acute myocardial infarction",
+      "heart attack",
+      "myocardial infarction"
+    ],
+    "Previous MI": [
+      "previous mi",
+      "previous myocardial infarction",
+      "old mi",
+      "prior mi",
+      "previous inferior wall mi",
+      "previous anterior wall mi",
+      "prior myocardial infarction",
+      "old myocardial infarction"
+    ],
+    "Inferior infarct": [
+      "inferior infarct",
+      "inferior infarct - age undetermined",
+      "inferior infarct, age undetermined",
+      "inferior infarct. old",
+      "inferior infarct old",
+      "old inferior infarct",
+      "inferior myocardial infarction",
+      "possible inferior infarct - age undetermined",
+      "possible inferior infarct",
+      "inferior infarct of indeterminate age",
+      "inferior infarction of indeterminate age",
+      "acute inferior infarction"
+    ],
+    "Anteroseptal infarct": [
+      "anteroseptal infarct",
+      "anteroseptal infarct - age undetermined",
+      "anteroseptal infarct, age undetermined",
+      "anteroseptal infarct. old",
+      "anteroseptal infarct old",
+      "old anteroseptal infarct",
+      "anteroseptal myocardial infarction",
+      "possible anteroseptal infarct - age undetermined",
+      "possible anteroseptal infarct",
+      "cannot rule out anteroseptal infarct - age undetermined",
+      "cannot rule out anteroseptal infarct",
+      "anteroseptal infarction of indeterminate age",
+      "anteroseptal infarction (indeterminate age)"
+    ],
+    "Septal infarct": [
+      "septal infarct",
+      "septal infarct - age undetermined",
+      "septal infarct, age undetermined",
+      "possible septal infarct - age undetermined",
+      "possible septal infarct",
+      "septal infarct. old"
+    ],
+    "Anterior infarct": [
+      "anterior infarct",
+      "anterior infarct - age undetermined",
+      "anterior infarct. old",
+      "anterior infarct old",
+      "old anterior infarct",
+      "anterior myocardial infarction",
+      "consider anterior infarct",
+      "possible anterior infarct",
+      "possible anterior infarct - age undetermined",
+      "anterior infarct of indeterminate age",
+      "anterior infarction of indeterminate age",
+      "anterior infarct (age undetermined)"
+    ],
+    "Extensive infarct": [
+      "extensive infarct",
+      "extensive infarct - age undetermined",
+      "extensive infarct, age undetermined",
+      "possible extensive infarct - age undetermined",
+      "possible extensive infarct",
+      "extensive myocardial infarction"
+    ],
+    "Lateral infarct": [
+      "lateral infarct",
+      "lateral infarct - age undetermined",
+      "lateral infarct, age undetermined",
+      "lateral infarct. old",
+      "lateral infarct old",
+      "old lateral infarct",
+      "lateral infarction of indeterminate age"
+    ],
+    "Q wave (inferior - II, III, aVF)": [
+      "q wave inferior",
+      "inferior q wave",
+      "q wave II III aVF",
+      "q wave (inferior)",
+      "q wave (inferior - ii, iii, avf)"
+    ],
+    "Q wave (lateral- I, aVL, V5-V6)": [
+      "q wave lateral",
+      "lateral q wave",
+      "q wave I aVL V5 V6",
+      "q wave (lateral)",
+      "q wave (lateral - i, avl, v5-v6)",
+      "q wave (anterolateral)",
+      "q wave anterolateral",
+      "anterolateral q wave",
+      "q wave (lateral - i, avl, v5, v6)"
+    ],
+    "Q wave (anterior - V3-V4)": [
+      "q wave anterior",
+      "anterior q wave",
+      "q wave V3 V4",
+      "q wave (anterior)",
+      "q wave (anterior - v3-v4)",
+      "q wave (anterior - v1-v2)",
+      "q wave (anterior - v1-v4)",
+      "q wave (anterior - v2-v4)",
+      "q wave (anterior - v1-v6)"
+    ],
+    "Q wave (septal- V1-V2)": [
+      "q wave septal",
+      "septal q wave",
+      "q wave V1 V2",
+      "q wave (septal)",
+      "q wave (septal - v1-v2)",
+      "q wave (anteroseptal - v1-v2)",
+      "q wave anteroseptal",
+      "anteroseptal q wave",
+      "q wave (anteroseptal)",
+      "q wave (anteroseptal - v1-v3)",
+      "q wave (anteroseptal - v3-v4)",
+      "q wave (anteroseptal - v1-v2, v3-v4)"
+    ],
+    "Q wave (anteroseptal - V1-V4)": [
+      "q wave (anteroseptal - v1-v4)",
+      "q wave anteroseptal v1-v4",
+      "anteroseptal q wave v1-v4"
+    ],
+    "Q wave (anterolateral)": [
+      "q wave (anterolateral - v3-v6)",
+      "q wave anterolateral v3-v6",
+      "q wave (anterolateral - v3-v6, i, avl)",
+      "q wave anterolateral",
+      "q wave (anterolateral - i, avl, v5-v6)",
+      "q wave (anterolateral - i, avl, v3-v6)",
+      "q wave (anterolateral - v1-v6, i, avl)",
+      "q wave (anterolateral - v5-v6, i, avl)"
+    ],
+    "Q wave (lateral - I, aVL)": [
+      "q wave (lateral - i, avl)",
+      "q wave lateral i avl"
+    ],
+    "Q wave (posterior - V7-V9)": [
+      "q wave posterior",
+      "posterior q wave",
+      "q wave V7 V8 V9",
+      "q wave (posterior)"
+    ],
+    "ST elevation (anterior - V3-V4)": [
+      "st elevation anterior",
+      "anterior st elevation",
+      "st elevation V3 V4",
+      "st elevation (anterior)"
+    ],
+    "ST elevation (septal - V1-V2)": [
+      "st elevation septal",
+      "septal st elevation",
+      "st elevation V1 V2",
+      "st elevation (septal)",
+      "st elevation (anteroseptal - v1-v2)",
+      "st elevation anteroseptal",
+      "st elevation (anteroseptal)"
+    ],
+    "ST elevation (anteroseptal - V1-V4)": [
+      "st elevation (anteroseptal - v1-v4)",
+      "st elevation anteroseptal v1-v4"
+    ],
+    "ST elevation (inferior - II, III, aVF)": [
+      "st elevation inferior",
+      "inferior st elevation",
+      "st elevation II III aVF",
+      "st elevation (inferior)"
+    ],
+    "ST elevation (lateral - I, aVL, V5-V6)": [
+      "st elevation lateral",
+      "lateral st elevation",
+      "st elevation I aVL V5 V6",
+      "st elevation (lateral)",
+      "st elevation (lateral - i, avl)",
+      "st elevation lateral i avl",
+      "st elevation (lateral - i, avl, v5, v6)"
+    ],
+    "ST elevation (inferolateral)": [
+      "st elevation (inferolateral)",
+      "st elevation inferolateral",
+      "inferolateral st elevation",
+      "st elevation (inferolateral - ii, iii, avf, v5-v6)"
+    ],
+    "ST elevation (anterolateral - V3-V6)": [
+      "st elevation (anterolateral - v3-v6)",
+      "st elevation (anterolateral)",
+      "st elevation anterolateral",
+      "anterolateral st elevation",
+      "st elevation (anterolateral - v4-v6)",
+      "st elevation (anterolateral - v3-v6, i, avl)",
+      "st elevation (anterolateral - v5-v6, i, avl)"
+    ],
+    "ST elevation (nonspecific)": [
+      "st elevation",
+      "st elevation (not specified)",
+      "st elevation nonspecific",
+      "st elevation (widespread)"
+    ],
+    "ST depression (nonspecific)": [
+      "st depression",
+      "st depression (not specified)",
+      "st junctional depression (nonspecific)",
+      "st depression nonspecific",
+      "junctional st depression",
+      "st junctional depression is nonspecific",
+      "st junctional depression",
+      "diffuse st segment downslopping",
+      "non-specific st depression"
+    ],
+    "ST elevation (posterior - V7-V8-V9)": [
+      "st elevation posterior",
+      "posterior st elevation",
+      "st elevation V7 V8 V9",
+      "st elevation (posterior)"
+    ],
+    "ST depression (diffuse)": [
+      "st depression (diffuse)",
+      "diffuse st depression",
+      "st depression diffuse",
+      "widespread st depression"
+    ],
+    "ST depression (inferior - II, III, aVF)": [
+      "st depression inferior",
+      "inferior st depression",
+      "st depression II III aVF",
+      "st depression (inferior)",
+      "st depression (inferior leads- ii, iii, avf)",
+      "st depression (inferior leads - ii, iii, avf)",
+      "st depression (inferolateral - ii, iii, avf, v5-v6)"
+    ],
+    "ST depression (lateral - I, avL, V5-V6)": [
+      "st depression lateral",
+      "lateral st depression",
+      "st depression I aVL V5 V6",
+      "st depression (lateral)",
+      "st depression (lateral leads - i, avl, v5-v6)",
+      "st depression (lateral - i, avl, v5-v6)",
+      "st depression (lateral leads- i, avl, v5-v6)",
+      "st depression (anterolateral - i, avl, v5-v6)",
+      "st depression (anterolateral - v5-v6)",
+      "st depression (septal - v1-v2)",
+      "st depression (anterolateral)"
+    ],
+    "ST depression (anterior - V3-V4)": [
+      "st depression anterior",
+      "anterior st depression",
+      "st depression V3 V4",
+      "st depression (anterior)"
+    ],
+    "ST depression (septal- V1-V2)": [
+      "st depression septal",
+      "septal st depression",
+      "st depression V1 V2",
+      "st depression (septal)",
+      "st depression (septal leads- v1-v2)"
+    ],
+    "QS complex in V1-V2-V3": [
+      "qs complex V1 V2 V3",
+      "qs pattern V1 V2 V3"
+    ],
+    "Lateral ischemia": [
+      "lateral ischemia",
+      "possible lateral ischemia",
+      "ischemia lateral",
+      "ischemia (lateral - i, avl, v5-v6)"
+    ],
+    "Anterior ischemia": [
+      "anterior ischemia",
+      "possible anterior ischemia",
+      "ischemia anterior",
+      "ischemia (anterior - v3-v4)",
+      "possible anterolateral ischemia",
+      "ischemia (anterolateral)"
+    ],
+    "Inferior ischemia": [
+      "inferior ischemia",
+      "possible inferior ischemia",
+      "ischemia inferior"
+    ],
+    "Inferolateral ischemia": [
+      "inferolateral ischemia",
+      "possible inferolateral ischemia",
+      "ischemia inferolateral"
+    ]
+  },
+  "other": {
+    "T wave changes (inferior)": [
+      "inferior t wave changes are nonspecific",
+      "inferior t wave changes",
+      "inferior t wave change",
+      "inferior t wave changes nonspecific",
+      "inferior and anterior t wave changes are nonspecific",
+      "t wave changes (inferior - ii, iii, avf)"
+    ],
+    "T wave changes (lateral)": [
+      "lateral t wave changes are nonspecific",
+      "lateral t wave changes",
+      "lateral t wave change",
+      "lateral t wave changes nonspecific",
+      "lateral t wave changes may be due to myocardial ischemia",
+      "t wave changes (lateral - i, avl, v5-v6)"
+    ],
+    "T wave changes (anterior)": [
+      "anterior t wave changes are nonspecific",
+      "anterior t wave changes",
+      "anterior t wave change",
+      "anterior t wave changes nonspecific",
+      "t wave changes (anterior - v3-v4)"
+    ],
+    "T wave changes (anterolateral)": [
+      "anterolateral t wave changes are nonspecific",
+      "anterolateral t wave changes",
+      "anterolateral t wave change",
+      "t wave changes (anteroseptal - v1-v4)",
+      "t wave changes (anterolateral - v5-v6, i, avl)",
+      "t wave changes (anterior - v1-v4)"
+    ],
+    "T wave changes (septal)": [
+      "septal t wave changes are nonspecific",
+      "septal t wave changes",
+      "septal t wave change",
+      "t wave changes (septal - v1-v2)"
+    ],
+    "T wave changes (inferior/lateral)": [
+      "inferior/lateral t wave changes are nonspecific",
+      "inferior/lateral t wave changes",
+      "inferolateral t wave changes"
+    ],
+    "T wave inversion (inferior - II, III, aVF)": [
+      "t wave inversion inferior",
+      "inferior t wave inversion",
+      "t wave inversion II III aVF",
+      "t wave inversion (inferior)",
+      "t wave inversion (inferior - ii, iii, avf)"
+    ],
+    "T wave inversion (lateral -I, aVL, V5-V6)": [
+      "t wave inversion lateral",
+      "lateral t wave inversion",
+      "t wave inversion I aVL V5 V6",
+      "t wave inversion (lateral)",
+      "t wave inversion (lateral - i, avl, v5-v6)",
+      "t wave inversion (lateral - i, avl, v5, v6)",
+      "t wave inversion (lateral - i, avl)",
+      "t wave inversion (lateral - v5-v6)"
+    ],
+    "T wave inversion (anterior - V3-V4)": [
+      "t wave inversion anterior",
+      "anterior t wave inversion",
+      "t wave inversion V3 V4",
+      "t wave inversion (anterior)",
+      "t wave inversion (anterior - v3-v4)",
+      "t wave inversion (anterior - v2-v3)",
+      "t wave inversion (anterior - v1-v4)",
+      "t wave inversion (anterior - v2-v4)"
+    ],
+    "T wave inversion (anterolateral)": [
+      "t wave inversion (anterolateral)",
+      "t wave inversion (anterolateral - v4-v6)",
+      "t wave inversion (anterolateral - v3-v6)",
+      "t wave inversion (anterolateral - i, avl, v5-v6)",
+      "t wave inversion anterolateral",
+      "anterolateral t wave inversion",
+      "t wave inversion (anterolateral - i, avl, v4-v6)",
+      "t wave inversion (anterolateral - v5-v6)",
+      "t wave inversion (anterolateral - v5-v6, i, avl)",
+      "t wave inversion (anterolateral - v3-v6, i, avl)",
+      "t wave inversion (anterolateral - i, avl, v3-v6)"
+    ],
+    "T wave inversion (inferolateral)": [
+      "t wave inversion (inferolateral)",
+      "t wave inversion inferolateral",
+      "inferolateral t wave inversion",
+      "t wave inversion (inferolateral - ii, iii, avf, v5-v6)",
+      "t wave inversion (inferolateral - v5-v6, ii, iii, avf)"
+    ],
+    "T wave inversion (anteroseptal)": [
+      "t wave inversion (anteroseptal - v1-v4)",
+      "t wave inversion anteroseptal",
+      "anteroseptal t wave inversion"
+    ],
+    "T wave inversion (septal- V1-V2)": [
+      "t wave inversion septal",
+      "septal t wave inversion",
+      "t wave inversion V1 V2",
+      "t wave inversion (septal)",
+      "t wave inversion (septal - v1-v2)"
+    ],
+    "T wave inversion (nonspecific)": [
+      "t wave inversion",
+      "t wave inversion (nonspecific)",
+      "t wave inversion (non-specific)",
+      "nonspecific t wave inversion",
+      "diffuse t wave inversion",
+      "t wave inversion (diffuse)"
+    ],
+    "T wave abnormality": [
+      "t wave abnormality",
+      "t wave abnormalities",
+      "nonspecific t wave abnormality",
+      "non-specific t wave abnormality",
+      "nonspecific t-wave abnormality",
+      "nonspecific t wave changes",
+      "t wave changes",
+      "non-specific t-wave abnormality",
+      "nonspecific t-wave changes",
+      "t-wave abnormality",
+      "t-wave changes",
+      "nonspecific t abnormalities",
+      "t wave flattening",
+      "t wave abnormality (lateral - i, avl, v5-v6)",
+      "t wave abnormality (inferior - ii, iii, avf)",
+      "t wave abnormality (nonspecific)",
+      "t wave abnormality (non-specific)",
+      "t wave abnormality (lateral)",
+      "t wave abnormality (anterolateral)",
+      "t wave abnormality (anterior)",
+      "t wave abnormality (anterior - v3-v4)",
+      "t wave abnormality (inferolateral)",
+      "t wave abnormality (anterolateral - i, avl, v5-v6)",
+      "t wave abnormality (anterolateral - v5-v6, i, avl)",
+      "t wave abnormality (anterolateral - v3-v6, i, avl)",
+      "t wave abnormality (anterior/lateral)",
+      "t wave abnormality (anteroseptal - v1-v4)",
+      "t wave abnormality (septal - v1-v2)",
+      "t wave abnormality (inferolateral - ii, iii, avf, v5-v6)",
+      "nonspecific t wave abnormality (anterior - v1-v4)",
+      "tall t waves"
+    ],
+    "ST segment abnormality": [
+      "st segment abnormality",
+      "st abnormality",
+      "st segment changes",
+      "nonspecific st changes",
+      "non-specific st segment abnormality",
+      "nonspecific st segment abnormality",
+      "st-t changes",
+      "st-t abnormality",
+      "nonspecific st-t abnormality",
+      "non-specific st-t abnormality",
+      "nonspecific st-t changes",
+      "st-t wave abnormality",
+      "non-specific st-t changes",
+      "st-t changes are nonspecific",
+      "nonspecific repolarization abnormality",
+      "repolarization abnormality",
+      "repolarization changes may be partly due to rhythm",
+      "borderline abnormal changes possibly due to myocardial ischemia",
+      "st-t abnormalities",
+      "st segment depression",
+      "st segment abnormality (inferior - ii, iii, avf)",
+      "st segment abnormality (lateral - i, avl, v5-v6)",
+      "st segment abnormality (anterolateral)",
+      "st segment abnormality (inferolateral)",
+      "st segment abnormality (lateral)",
+      "st segment abnormality (anterior)",
+      "st segment abnormality (anterolateral - v5-v6, i, avl)",
+      "st segment abnormality (anterolateral - v3-v6, i, avl)",
+      "st segment abnormality (anterolateral - i, avl, v5-v6)",
+      "st segment abnormality (anterior/lateral)",
+      "st abnormality (inferior - ii, iii, avf)",
+      "st abnormality (lateral - i, avl, v5-v6)",
+      "st abnormality (inferolateral)",
+      "st abnormality (non-specific)",
+      "st-t changes (nonspecific)",
+      "st-t changes (ischemia)",
+      "st-t abnormality (non-specific)",
+      "st-t abnormality (nonspecific)",
+      "st-t abnormality (lateral - i, avl, v5-v6)",
+      "st-t abnormality (inferior - ii, iii, avf)",
+      "nonspecific st-t changes (lateral - i, avl, v5-v6)",
+      "nonspecific st-t changes (inferior - ii, iii, avf)",
+      "nonspecific st changes (lateral - i, avl, v5-v6)",
+      "st-t changes (widespread)",
+      "st changes (lateral - i, avl, v5-v6)",
+      "t wave changes (ischemia)",
+      "abnormal ecg"
+    ],
+    "ST-T changes (inferior)": [
+      "st-t changes (inferior)",
+      "st-t changes (inferior - ii, iii, avf)",
+      "st-t changes inferior",
+      "st-t change (inferior)",
+      "st-t change (inferior - ii, iii, avf)"
+    ],
+    "ST-T changes (lateral)": [
+      "st-t changes (lateral)",
+      "st-t changes (lateral - i, avl, v5-v6)",
+      "st-t changes lateral",
+      "st-t change (lateral)",
+      "st-t change (lateral - i, avl, v5-v6)",
+      "nonspecific st-t changes (lateral)",
+      "lateral st-t changes are nonspecific",
+      "lateral st-t changes",
+      "lateral st-t changes may be due to myocardial ischemia",
+      "lateral st-t changes may be due to hypertrophy and/or ischemia",
+      "st-t changes (lateral - v5-v6)",
+      "st-t change (septal - v1-v2)",
+      "st-t change (anterior - v3-v4)"
+    ],
+    "ST-T changes (anterior)": [
+      "st-t changes (anterior)",
+      "st-t changes (anterior - v3-v4)",
+      "st-t changes anterior",
+      "st-t change (anterior)",
+      "st-t changes (septal - v1-v2)"
+    ],
+    "ST-T changes (inferior/lateral)": [
+      "st-t changes (inferior/lateral)",
+      "st-t changes inferolateral",
+      "st-t changes (diffuse)",
+      "st-t changes diffuse",
+      "inferior/lateral st-t changes are nonspecific",
+      "inferior/lateral st-t changes",
+      "inferior/lateral st-t changes may be due to myocardial ischemia",
+      "inferior/lateral st-t changes may be due to hypertrophy and/or ischemia",
+      "inferolateral st-t changes",
+      "inferolateral st-t changes are nonspecific",
+      "st-t changes (inferolateral - ii, iii, avf, v5-v6)",
+      "st-t changes (inferior/lateral - ii, iii, avf, v5-v6)"
+    ],
+    "ST-T changes (anterolateral)": [
+      "anterolateral st-t changes are nonspecific",
+      "anterolateral st-t changes",
+      "anterolateral st-t changes may be due to myocardial ischemia",
+      "st-t changes (anterolateral - v5-v6, i, avl)",
+      "st-t changes (anterolateral - i, avl, v5-v6)",
+      "st-t changes (anterolateral - v3-v6, i, avl)"
+    ],
+    "ST-T changes (extensive)": [
+      "extensive st-t changes are nonspecific",
+      "extensive st-t changes",
+      "extensive st-t changes may be due to myocardial ischemia",
+      "extensive st-t changes suggest myocardial injury/ischemia",
+      "extensive st-t changes may be due to hypertrophy and/or ischemia",
+      "extensive st-t changes may be due to hypertrophy",
+      "extensive infarct/ischemia changes",
+      "st-t changes (extensive - v2-v6, i, avl)",
+      "st-t changes extensive"
+    ],
+    "ST changes (lateral)": [
+      "lateral st changes are nonspecific",
+      "lateral st changes",
+      "lateral st changes nonspecific"
+    ],
+    "Low voltage": [
+      "low voltage",
+      "low amplitude",
+      "low voltage qrs",
+      "low voltage, precordial leads",
+      "low voltage. precordial leads",
+      "low voltage, extremity leads",
+      "low voltage. extremity leads",
+      "low voltage (precordial)",
+      "low voltage (extremity)",
+      "low voltage (limb leads)",
+      "low voltage (precordial leads)",
+      "low voltage (extremity leads)"
+    ],
+    "Poor R wave progression": [
+      "poor r wave progression",
+      "poor r-wave progression",
+      "delayed r wave progression",
+      "abnormal r-wave progression",
+      "abnormal r wave progression",
+      "poor r wave progression (anterior - v1-v4)"
+    ],
+    "ST downslopping": [
+      "st downslopping",
+      "downsloping st",
+      "st segment downslopping"
+    ],
+    "ST upslopping": [
+      "st upslopping",
+      "upsloping st",
+      "st segment upslopping"
+    ],
+    "Early repolarization": [
+      "early repolarization",
+      "early repol",
+      "early repolarization pattern",
+      "benign early repolarization"
+    ],
+    "R complex in V5-V6": [
+      "r complex V5 V6",
+      "r wave V5 V6"
+    ],
+    "QRS complex negative in III": [
+      "qrs negative III",
+      "negative qrs III"
+    ],
+    "qRS in V5-V6-I, aVL": [
+      "qRS V5 V6 I aVL",
+      "qRS pattern"
+    ],
+    "rSR' in V1-V2": [
+      "rSR V1 V2",
+      "rSR pattern",
+      "rsr' (v1)",
+      "rsr' v1",
+      "rsr' in v1-v2",
+      "rsr' pattern",
+      "rsr' pattern (v1)",
+      "rsr'(v1)",
+      "rsr'(v1-v2)",
+      "rsr'(v1) - probable normal variant"
+    ],
+    "Lead misplacement": [
+      "lead misplacement",
+      "electrode misplacement"
+    ],
+    "Brugada": [
+      "brugada",
+      "brugada syndrome"
+    ],
+    "no_qrs": [
+      "no qrs",
+      "no qrs complexes",
+      "unable to identify qrs"
+    ],
+    "Digitalis effect": [
+      "digitalis effect",
+      "probable digitalis effect",
+      "digitalis toxicity",
+      "digoxin effect"
+    ],
+    "Fusion complex": [
+      "fusion complex(es)",
+      "fusion complex",
+      "fusion beat",
+      "fusion beats",
+      "fusion complexes"
+    ],
+    "Wide QRS": [
+      "wide qrs rhythm",
+      "wide qrs",
+      "wide qrs complex",
+      "wide complex rhythm",
+      "wide complex tachycardia"
+    ],
+    "Right ventricular involvement": [
+      "right ventricular involvement",
+      "rv involvement",
+      "right ventricular strain"
+    ]
+  },
+  "critical_labels": [
+    "Acute MI",
+    "Ventricular tachycardia",
+    "Ventricular Rhythm",
+    "Third Degree AV Block",
+    "Wolff-Parkinson-White (Pre-excitation syndrome)",
+    "Prolonged QT",
+    "Brugada",
+    "ST elevation (anterior - V3-V4)",
+    "ST elevation (septal - V1-V2)",
+    "ST elevation (inferior - II, III, aVF)",
+    "ST elevation (lateral - I, aVL, V5-V6)",
+    "ST elevation (posterior - V7-V8-V9)"
+  ]
+}

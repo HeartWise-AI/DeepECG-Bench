@@ -1,0 +1,33 @@
+# Changelog
+
+The code uses semantic versioning. The benchmark itself is identified by the dataset version, `gt_hash` (released
+ground-truth files) and `tasks_hash` (`tasks.yaml`); a change to either is listed here.
+
+## Unreleased
+
+### Benchmark definition
+- `tasks.yaml` replaces the internal task files. Same tasks, seed, bootstrap and metrics. The acute coronary
+  occlusion task and head are named `aco`; the old head name `acco` is still accepted (`head_aliases`).
+- `tasks_hash` is now the SHA-256 of the parsed task content (comments and layout do not change it):
+  `75566d5ea517060d77d2626ab5593274ec0a1b601a261f0f533f0497eb06a06d`.
+
+### Code
+- Scoring package imported unchanged from the code that scored the published results; formatting only afterwards
+  (same syntax tree).
+- Question-answer generator added (`deepecg_bench.qagen`, from HeartWise-AI/ECG_Dataset_QA `full-test-qa` @77a0409:
+  commits 11e827f, 07696fb, 8b0cc59, cbaf1fd, b510957, ed80bf5, 6694b71, 77a0409). `qa regenerate` reproduces all
+  125,100 released answers.
+- New commands: `validate`, `spec`, `qa regenerate`, `qa build`, `--version`.
+- Run manifests record input files by name and SHA-256 (no paths) and the package versions.
+- Tests on a synthetic release with golden outputs; ruff, mypy, import-linter and a forbidden-strings check.
+- Model runs: `run` and `collect` (classifier and generator protocols, resumable sharded runs), runners for
+  DeepECG-SL, ECGFounder, GEM-7B and MedGemma-4B, each checked against the published run.
+- `render`: ECG page images from the WFDB records (the DeepECG-PNG training renderer, unchanged).
+- `judge score` and `judge fill`: the ECG LLM judge (HeartWise-AI/ECG_LLM_Judge @eeca37c, unchanged) with the reader
+  routes of the published judge results; offline scoring from the credentialed package's judge cache reproduces the
+  published judge summaries of all 11 generative models.
+- `lexical`: ROUGE-1/2/L, BLEU-4 and METEOR as in the published results (identical for all 11 generative models with
+  the published package versions).
+- `reproduce/`: recomputes every published baseline number from the credentialed package's `results/` and compares it
+  with `reproduce/expected` (aggregates only).
+- CSV inputs are read with exact float parsing; answer files keep every text as written.

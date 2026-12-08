@@ -1,40 +1,133 @@
-# ECG_Dataset_QA
+# DeepECG-Bench
 
-Dataset-generation pipeline for ECG question-answering / instruction data, extracted from
-[`HeartWise-AI/ECG_tokenizer`](https://github.com/HeartWise-AI/ECG_tokenizer).
+Code for the DeepECG-Bench benchmark of 12-lead ECG models: score a model, check a submission, regenerate or build
+question-answer pairs, and (soon) run the published baselines and reproduce the paper.
 
-Builds the train/test QA parquets, prompt/answer variation banks, binary-diagnosis QA,
-SigLIP alignment pairs, and DPO samples consumed by the ECG tokenizer / MedGemma
-fine-tuning stack.
+The benchmark has 25,000 resting 12-lead ECGs from 14,815 patients at the Montreal Heart Institute, with 77 diagnostic
+labels, clinical endpoints (structural heart disease, LVEF of 40% or less, acute coronary occlusion, incident atrial
+fibrillation at 2 and 5 years) and 125,100 question-answer pairs. The data are distributed by PhysioNet under
+credentialed access ([link]). **This repository holds no patient data.**
 
-## Layout
+## Install
 
-```
-dataset_generation/
-├── generate_train_test_datasets.py   # main train/test QA builder
-├── generate_train_val_parquets.py
-├── generate_deepecg_qa.py
-├── generate_binary_qa.py
-├── build_multi_ecg_dataset.py        # multi-ECG (nearby same-patient) samples
-├── convert_ecg_qa_schema.py
-├── ecg_prompt_maker.py               # prompt templating
-├── ecg_answer_generator.py           # answer generation
-├── generate_prompt_answer_variations.py
-├── generate_per_prompt_variations.py
-├── generate_siglip_alignment.py
-├── balance_dataset.py
-├── create_dpo_sample.py
-├── dataset_column_mappings.py
-├── siglip_shared.py                  # shared hard-negative targets
-├── prompt_variations.json            # variation banks (data)
-├── prompt_variations_per_prompt.json
-├── answer_variations.json
-└── SCHEMA_SPEC.md
+```bash
+pip install "deepecg-bench @ git+https://github.com/HeartWise-AI/DeepECG-Bench"          # scoring only
+pip install "deepecg-bench[run,labeler] @ git+https://github.com/HeartWise-AI/DeepECG-Bench"  # + WFDB reader, report labeler
+pip install "deepecg-bench[run,render] @ git+https://github.com/HeartWise-AI/DeepECG-Bench"   # + ECG page images
+pip install "deepecg-bench[judge] @ git+https://github.com/HeartWise-AI/DeepECG-Bench"        # + LLM judge for free-text answers
 ```
 
-## Note on dependencies
+Models that read images need the ECG pages: `deepecg-bench render --data DIR --out DIR/pages --workers 8` draws them
+from the WFDB records with the DeepECG-PNG page renderer (about 2 s per page per worker: 25,000 pages take about
+2 hours with 8 workers).
 
-The generation scripts currently import from `ECG_tokenizer`'s `utils` package
-(`utils.constants`, `utils.ddp`). To run them, put the `ECG_tokenizer` repo root on
-`PYTHONPATH`. This repo is not yet fully standalone — decoupling `utils` is tracked
-as follow-up work.
+Python 3.10 or newer. The published results were scored with numpy 1.26.4, pandas 2.3.3 and scikit-learn 1.7.2; every
+result records the versions it was scored with.
+
+## Quick start
+
+```bash
+# 1. check a submission (no data needed)
+deepecg-bench validate --predictions predictions.parquet --answers answers.parquet
+
+# 2. score it on the released folder
+deepecg-bench evaluate --release /path/to/deepecg-bench --name my_model \
+    --predictions predictions.parquet --answers answers.parquet --out results/my_model
+
+# 3. tables and paired comparisons
+deepecg-bench table   --results results/*/ --out table.md
+deepecg-bench compare --a results/model_a --b results/model_b
+```
+
+A submission can cover some tasks only. The formats are in [docs/formats.md](docs/formats.md):
+
+- `predictions.parquet`: one row per ECG and output head, columns `ecg_id, head, value`. Heads are `dx:<class>` for the
+  77 classes, `shd`, `lvef_le40`, `aco`, `afib_2y`, `afib_5y` (higher means more likely) and `lvef_pct` (LVEF in %).
+- `answers.parquet`: one row per question, columns `qa_id, answer_text`.
+
+`evaluate` writes `summary.csv` (every metric with its 95% confidence interval), `summary.md`, `replicates.npz` (the
+bootstrap replicates, for paired comparisons) and `run_manifest.json` (input files by name and SHA-256, versions).
+
+## Run a model
+
+A model is a Python class with a few attributes and one method ([docs/add-a-model.md](docs/add-a-model.md)).
+`run` reads the WFDB records (resumable, can be split into shards); `collect` builds the submission:
+
+```bash
+deepecg-bench run     --model mypkg.models:MyClassifier --data /path/to/deepecg-bench --out runs/my_model
+deepecg-bench collect --out runs/my_model --data /path/to/deepecg-bench [--heads heads.csv]
+```
+
+`runners/` holds the published baselines, each with its own environment and a check against the published run:
+
+| runner | reads | check on the public WFDB data |
+|---|---|---|
+| `runners/deepecg_sl` | signal | per-class AUROC equal at 2 decimals, 73 of 73 classes |
+| `runners/ecgfounder` | signal | per-class AUROC equal at 2 decimals, 27 of 27 mapped classes |
+| `runners/gem` | page image + signal | 113 of 199 answers identical (median ROUGE-L to the published answer 1.00) |
+| `runners/medgemma_4b` | page image | 11 of 199 answers identical (median ROUGE-L 0.58): drawn pages change its answers |
+
+## Tasks and scoring
+
+| Track | Task | Primary metric |
+|---|---|---|
+| A | 77 diagnostic classes | macro-AUROC over classes with at least 20 positive and 20 negative ECGs |
+| B | structural heart disease, LVEF of 40% or less, acute coronary occlusion, incident AF at 2 and 5 years | AUROC (with AUPRC); LVEF mean absolute error |
+| C | closed questions (12 question types) | item score per type; macro over types with at least 30 questions |
+| D | structured JSON interpretation | micro-F1 over (key, label) pairs |
+| E | free-text interpretation | report-labeler F1 against the released labels; concept F1 against the reference answer |
+
+Every interval comes from one matrix of patient-level bootstrap draws (1,000 replicates, fixed seed) shared by all
+tasks and models, so differences between models are paired. Details: [docs/benchmark.md](docs/benchmark.md).
+
+Results can be compared only when they have the same `gt_hash` (the released ground-truth files) and `tasks_hash`
+(the task definitions in `src/deepecg_bench/tasks.yaml`).
+
+## Question-answer pairs
+
+```bash
+deepecg-bench qa regenerate --release /path/to/deepecg-bench     # answers the released questions again (all identical)
+deepecg-bench qa build --input my_labels.parquet --out my_pairs.parquet   # pairs for your own labelled ECGs
+```
+
+The generator is in `src/deepecg_bench/qagen` (provenance in its `__init__.py`).
+
+## Judge-based scoring of free-text answers
+
+Free-text answers are also scored by the ECG LLM judge (HeartWise-AI/ECG_LLM_Judge, included unchanged in
+`deepecg_bench/judge/vendor`). Each answer is scored as given: findings answers by the judge's ontology F1, and yes/no,
+ECG status, LVEF, AF-risk and coronary answers by comparing what the judge's model reads in the answer with the truth.
+The credentialed package's `results/judge` holds every extraction and reading behind the published judge results, so
+these score offline, without an API key:
+
+```bash
+deepecg-bench judge score --answers answers.parquet --release /path/to/deepecg-bench \
+    --cache /path/to/deepecg-bench/results/judge --subset /path/to/deepecg-bench/results/subsets/generative_ecgs.csv \
+    --name my_model --out results/my_model_judge
+```
+
+For new answers, `deepecg-bench judge fill` (same arguments, `FIREWORKS_API_KEY` set) asks the judge's model for what
+the cache lacks and writes it to a new cache folder; pass both folders to `judge score`. The published results used
+`accounts/fireworks/models/minimax-m3` at temperature 0 (`JUDGE_MODEL`).
+
+## Rules
+
+- Do not train, tune or select a model on the benchmark data. Report the training data of every model and any patient
+  overlap with the benchmark.
+- Decision thresholds must be fixed without the benchmark data.
+
+## Development
+
+```bash
+pip install -e ".[dev,run]"
+ruff check . && ruff format --check . && mypy && lint-imports && python tools/check_forbidden.py && pytest
+```
+
+The tests run on a synthetic release (random values, same formats; `tests/data`). Golden outputs in `tests/golden` fix
+the scoring results (bootstrap draws identical; values to 1e-12, because float sums can differ in the last digit
+between CPUs); a change to them needs a stated reason in [CHANGELOG.md](CHANGELOG.md). See
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License and citation
+
+Code: MIT ([LICENSE](LICENSE)). Data: PhysioNet credentialed licence. Please cite the dataset and the paper ([reference]).

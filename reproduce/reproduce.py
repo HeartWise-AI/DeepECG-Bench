@@ -1,0 +1,95 @@
+"""Reproduce the published baseline results from the credentialed package (no model runs, no API calls).
+
+Uses only the package (`results/` holds every baseline's outputs and the judge cache) and the commands of this
+repository, exactly as a user runs them:
+
+  classifiers  deepecg-bench evaluate --predictions results/predictions/<model>.csv.gz      -> OUT/results/<model>
+  deepecg_tok  deepecg-bench evaluate --answers results/answers/deepecg_tok.csv.gz --labeler  -> OUT/results/deepecg_tok
+  judge        deepecg-bench judge score (generative subset, offline from results/judge)     -> OUT/judge/<model>
+  lexical      deepecg-bench lexical (generative subset)                                     -> OUT/lexical/<model>
+  table        deepecg-bench table over OUT/results                                         -> OUT/main_table.md
+
+Then `python reproduce/check.py --out OUT` compares every number with the published ones (reproduce/expected).
+
+    pip install -e ".[run,labeler,judge,lexical]"
+    python -m nltk.downloader punkt punkt_tab wordnet omw-1.4
+    python reproduce/reproduce.py --data /path/to/deepecg-bench --out reproduced [--steps classifiers,judge] [--jobs 8]
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import pandas as pd
+
+from deepecg_bench.cli import main as cli
+
+STEPS = ("classifiers", "deepecg_tok", "judge", "lexical", "table")
+LABELER = "heartwise/Bert_diagnosis2classification_En_Fr"
+
+
+def commands(data: Path, out: Path, steps: list[str], labeler: str, resent: bool, workers: int) -> list[list[str]]:
+    """The command lines of the scoring steps (the table step runs after them)."""
+    models = pd.read_csv(data / "results" / "models.csv")
+    subset = str(data / "results" / "subsets" / "generative_ecgs.csv")
+    release = ["--release", str(data)]
+    cmds: list[list[str]] = []
+    if "deepecg_tok" in steps:
+        tok = str(data / "results" / "answers" / "deepecg_tok.csv.gz")
+        cmds.append(["evaluate", *release, "--name", "deepecg_tok", "--answers", tok, "--labeler", labeler,
+                     "--out", str(out / "results" / "deepecg_tok")])  # fmt: skip
+    for m, f in zip(models.model, models.file, strict=True):
+        path = str(data / "results" / f)
+        if f.startswith("predictions/") and "classifiers" in steps:
+            cmds.append(["evaluate", *release, "--name", m, "--predictions", path, "--out", str(out / "results" / m)])
+        if f.startswith("answers/") and "judge" in steps:
+            cmds.append(["judge", "score", "--answers", path, *release, "--cache", str(data / "results" / "judge"),
+                         "--subset", subset, "--name", m, "--out", str(out / "judge" / m)]
+                        + (["--resent"] if resent else []))  # fmt: skip
+        if f.startswith("answers/") and "lexical" in steps:
+            cmds.append(["lexical", "--answers", path, *release, "--subset", subset, "--name", m,
+                         "--out", str(out / "lexical" / m), "--workers", str(workers)])  # fmt: skip
+    return cmds
+
+
+def _run_one(argv: list[str]) -> str:
+    print(f"== {' '.join(argv[:1] + argv[argv.index('--name') + 1 : argv.index('--name') + 2])}", flush=True)
+    cli(argv)
+    return argv[argv.index("--name") + 1]
+
+
+def run(data: Path, out: Path, steps: list[str], labeler: str, resent: bool, workers: int, jobs: int = 1) -> None:
+    cmds = commands(data, out, steps, labeler, resent, workers)
+    if jobs > 1:
+        from concurrent.futures import ProcessPoolExecutor
+
+        with ProcessPoolExecutor(jobs) as pool:
+            list(pool.map(_run_one, cmds))
+    else:
+        for argv in cmds:
+            _run_one(argv)
+    if "table" in steps:
+        folders = sorted(str(p) for p in (out / "results").iterdir() if (p / "summary.csv").exists())
+        cli(["table", "--results", *folders, "--out", str(out / "main_table.md")])
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--data", required=True, type=Path, help="the credentialed package folder")
+    ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--steps", default=",".join(STEPS), help=f"comma-separated subset of {', '.join(STEPS)}")
+    ap.add_argument("--labeler", default=LABELER, help="report labeler (Hugging Face id or local folder)")
+    ap.add_argument("--resent", action="store_true", help="judge: use the resent extractions of fallback texts")
+    ap.add_argument("--workers", type=int, default=8, help="processes inside one lexical step")
+    ap.add_argument("--jobs", type=int, default=1, help="scoring steps run at the same time")
+    a = ap.parse_args()
+    steps = a.steps.split(",")
+    unknown = set(steps) - set(STEPS)
+    if unknown:
+        ap.error(f"unknown steps {sorted(unknown)}")
+    run(a.data, a.out, steps, a.labeler, a.resent, a.workers, a.jobs)
+
+
+if __name__ == "__main__":
+    main()

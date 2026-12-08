@@ -26,3 +26,8 @@ ground-truth files) and `tasks_hash` (`tasks.yaml`); a change to either is liste
 - `judge score` and `judge fill`: the ECG LLM judge (HeartWise-AI/ECG_LLM_Judge @eeca37c, unchanged) with the reader
   routes of the published judge results; offline scoring from the credentialed package's judge cache reproduces the
   published judge summaries of all 11 generative models.
+- `lexical`: ROUGE-1/2/L, BLEU-4 and METEOR as in the published results (identical for all 11 generative models with
+  the published package versions).
+- `reproduce/`: recomputes every published baseline number from the credentialed package's `results/` and compares it
+  with `reproduce/expected` (aggregates only).
+- CSV inputs are read with exact float parsing; answer files keep every text as written.

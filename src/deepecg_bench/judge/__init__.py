@@ -1,6 +1,6 @@
 """Judge-based scoring of free-text answers (needs ``pip install deepecg-bench[judge]``).
 
-Offline: ``score_answers`` scores answers from a judge cache (the credentialed package's ``results/judge`` has every
+Offline: ``score_answers`` scores answers from a judge cache (the authors' baseline outputs have one with every
 extraction and reading behind the published judge results). Online: ``fill`` calls the judge's model for answers the
 cache does not cover (``FIREWORKS_API_KEY``). Rules: ``rules``; the vendored judge: ``vendor``.
 """

@@ -386,7 +386,7 @@ def build_parser() -> argparse.ArgumentParser:
         j = jsub.add_parser(name, help=text)
         j.add_argument("--answers", required=True, help="qa_id, answer_text (parquet or CSV)")
         j.add_argument("--release", required=True)
-        j.add_argument("--cache", nargs="+", default=[], help="judge cache folders, e.g. <data>/results/judge")
+        j.add_argument("--cache", nargs="+", default=[], help="judge cache folders")
         j.add_argument("--subset", help="table with an ecg_id column: judge the questions of these ECGs only")
         j.add_argument("--out", required=True, help="score: result folder; fill: folder for the new cache files")
         if name == "score":

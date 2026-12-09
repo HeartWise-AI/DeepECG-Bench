@@ -69,6 +69,7 @@ jobs:
         run: |
           /tmp/clean/bin/deepecg-bench heads --json > /dev/null
           test -f "$(/tmp/clean/bin/deepecg-bench skill path)"
+          /tmp/clean/bin/python -c "from deepecg_bench.subsets import load_subset; assert len(load_subset('generative_1k')) == 1000"
           /tmp/clean/bin/deepecg-bench doctor --json > /dev/null
           /tmp/clean/bin/pip install "$(ls "$GITHUB_WORKSPACE"/dist/*.whl)[run]"
           /tmp/clean/bin/deepecg-bench new-model --kind classifier --name ci_model

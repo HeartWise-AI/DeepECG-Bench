@@ -54,6 +54,7 @@ where = ["src"]
 "deepecg_bench" = [
     "*.yaml", "*.json",
     "dryrun_data/*.csv", "dryrun_data/*.json",                 # synthetic tables of `dry-run` (no patient data)
+    "subset_lists/*.csv",                                       # named ECG subsets (record names and paths)
     "skills/deepecg-bench/*.md", "skills/deepecg-bench/references/*.md",  # the agent skill
 ]
 "deepecg_bench.judge.vendor" = ["ontology/*.json", "schemas/*.json"]

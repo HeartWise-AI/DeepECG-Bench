@@ -311,12 +311,19 @@ def _card(report: Report, model: Classifier | Generator, generator: bool) -> Non
 def _next_steps(model: str, name: str, generator: bool, heads: Path | None, spec: BenchmarkSpec) -> list[str]:
     run = f"runs/{name}"
     if generator:
+        generative = spec.question_sets.get("generative_1k")
+        size = "" if generative is None else f" ({generative.count:,} questions)"
         return [
-            f"deepecg-bench run --model {model} --data DATA --out {run}   (all {spec.questions.count:,} questions; "
-            "add --ids FILE with a qa_id column to run a question set)",
-            f"deepecg-bench collect --out {run} --data DATA",
-            f"deepecg-bench validate --answers {run}/answers.parquet --release DATA",
-            f"deepecg-bench evaluate --release DATA --name {name} --answers {run}/answers.parquet --out results/{name}",
+            f"deepecg-bench run --model {model} --data DATA --out {run} --set generative_1k   "
+            f"(the 1,000-ECG generative set of the paper{size}; without --set: all {spec.questions.count:,} questions)",
+            f"deepecg-bench collect --out {run} --data DATA --set generative_1k",
+            f"deepecg-bench validate --answers {run}/answers.parquet --set generative_1k",
+            f"deepecg-bench lexical --answers {run}/answers.parquet --release DATA --subset generative_1k "
+            f"--name {name} --out results/{name}_lexical",
+            f"deepecg-bench judge fill --answers {run}/answers.parquet --release DATA --subset generative_1k "
+            f"--out judge_cache_{name}   (sends text to the judge's API: data rule 2)",
+            f"deepecg-bench judge score --answers {run}/answers.parquet --release DATA --subset generative_1k "
+            f"--cache judge_cache_{name} --name {name} --out results/{name}_judge",
         ]
     heads_arg = f" --heads {heads}" if heads is not None else ""
     return [

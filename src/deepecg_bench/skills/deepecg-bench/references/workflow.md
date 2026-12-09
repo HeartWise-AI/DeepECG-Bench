@@ -57,8 +57,12 @@ was trained for that concept; tell the user which heads are mapped.
 - Several GPUs: one process per GPU, `CUDA_VISIBLE_DEVICES=k deepecg-bench run ... --shard k/n`, then one `collect`.
 - Start long runs in the background (for example in tmux or with nohup) and check them with the command's output file
   or `run --json` again (it reports the items done in that call).
-- `--ids FILE` (a table with an `ecg_id` or `qa_id` column) runs a subset; give the same file to `collect --ids`.
-  `validate --answers FILE --set generative_1k` checks that answers cover the 5,497 questions of the generative set.
+- `--set generative_1k` runs the 1,000 ECGs of the paper's generative set (for a generator: all their 5,497
+  questions); give the same `--set` to `collect` (and to `render` to draw only these pages). The list is in the package
+  (`deepecg_bench/subset_lists/generative_1k.csv`: `ecg_id` = WFDB record name, `path` = record path).
+  `validate --answers FILE --set generative_1k` checks that answers cover exactly these questions.
+- `--ids FILE` (a table with an `ecg_id` or `qa_id` column) runs any other subset; give the same file to
+  `collect --ids`.
 
 ## Scoring
 
@@ -75,14 +79,20 @@ from 1,000 patient-level bootstrap replicates), `summary.md`, `replicates.npz` a
 comparable only with the same `gt_hash` and `tasks_hash` (in `run_manifest.json`; `card` checks them).
 `deepecg-bench compare --a results/A --b results/B` gives paired differences between two models.
 
-Generators are also scored on free text:
+Generators are scored on free text, as in the paper on the generative set (`--subset` takes a subset name or a
+table with an `ecg_id` column):
 
 ```
-deepecg-bench lexical --answers runs/NAME/answers.parquet --release DATA --name NAME --out results/NAME_lexical
-deepecg-bench judge fill  --answers runs/NAME/answers.parquet --release DATA --out judge_cache_NAME   # data rule 2
-deepecg-bench judge score --answers runs/NAME/answers.parquet --release DATA --cache judge_cache_NAME \
-    --name NAME --out results/NAME_judge
+deepecg-bench lexical --answers runs/NAME/answers.parquet --release DATA --subset generative_1k --name NAME \
+    --out results/NAME_lexical
+deepecg-bench judge fill  --answers runs/NAME/answers.parquet --release DATA --subset generative_1k \
+    --out judge_cache_NAME   # data rule 2
+deepecg-bench judge score --answers runs/NAME/answers.parquet --release DATA --subset generative_1k \
+    --cache judge_cache_NAME --name NAME --out results/NAME_judge
 ```
+
+`evaluate` with `--answers` scores the rule-based tracks C to E on every question; unanswered questions count as wrong,
+so use it with answers to all questions.
 
 `judge fill` needs `FIREWORKS_API_KEY`; the published results used the model `accounts/fireworks/models/minimax-m3`
 at temperature 0. `judge score` is offline.

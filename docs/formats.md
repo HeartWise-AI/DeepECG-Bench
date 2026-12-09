@@ -34,7 +34,9 @@ is part of the restricted-access data.
 
 One row per question. A question type is scored when at least one of its questions is answered; within a scored type,
 an unanswered or unreadable question scores 0. Named question sets (for example `generative_1k`, the 5,497 questions
-of the 1,000-ECG generative set) are checked with `deepecg-bench validate --answers FILE --set generative_1k`.
+of the 1,000-ECG generative set) are checked with `deepecg-bench validate --answers FILE --set generative_1k`. The
+ECGs of the generative set are listed in `src/deepecg_bench/subset_lists/generative_1k.csv` (`ecg_id`: the WFDB record
+name; `path`: the record path in the PhysioNet folder); their questions are the generative question set.
 
 ## Checks
 

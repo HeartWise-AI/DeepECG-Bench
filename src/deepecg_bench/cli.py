@@ -17,6 +17,17 @@ Each command only parses arguments and calls one library function; the logic liv
     deepecg-bench judge score --answers A --release DIR --cache DIR [DIR ...] --out DIR [--subset ECGS] [--resent]
     deepecg-bench judge fill  --answers A --release DIR --cache DIR [DIR ...] --out DIR [--subset ECGS] (API key)
     deepecg-bench lexical --answers A --release DIR --out DIR [--subset ECGS] [--name NAME]
+
+For coding agents (and people): every command below, and validate / run / collect / evaluate, prints one JSON object
+with --json; the exit code is 1 when a check fails.
+
+    deepecg-bench doctor   [--data DIR] [--full]
+    deepecg-bench new-model --kind classifier|generator --name NAME [--dir DIR]
+    deepecg-bench heads
+    deepecg-bench dry-run  --model package.module:Class [--heads heads.csv] [--questions-per-type N] [--keep DIR]
+    deepecg-bench card     --results DIR [--run DIR] [--judge DIR] [--lexical DIR] --out DIR
+    deepecg-bench skill install (--agent claude|copilot|gemini|agents [--user] | --to DIR)
+    deepecg-bench skill path
 """
 
 from __future__ import annotations
@@ -26,6 +37,7 @@ import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
@@ -56,6 +68,19 @@ def _read_answers(path: str | None) -> pd.DataFrame | None:
     return pd.read_csv(path, dtype=str, keep_default_na=False)
 
 
+def _emit(args: argparse.Namespace, report: Any) -> None:
+    """Print an agent-facing report (text, or JSON with --json); exit with 1 when a check failed."""
+    from .checks import EXIT_FAILED
+
+    print(report.to_json() if args.json else report.to_text())
+    if not report.ok:
+        sys.exit(EXIT_FAILED)
+
+
+def _json(payload: dict[str, Any]) -> None:
+    print(json.dumps(payload, indent=1, default=str))
+
+
 def cmd_evaluate(args: argparse.Namespace) -> None:
     release, tasks = load_release(args.release), load_tasks(args.tasks)
     labeler = None
@@ -74,6 +99,10 @@ def cmd_evaluate(args: argparse.Namespace) -> None:
     )
     inputs = {"answers": file_record(args.answers), "predictions": file_record(args.predictions)}
     report.write(ev, args.out, release, tasks, {**inputs, "environment": environment()})
+    if args.json:
+        rows = ev.summary.to_dict(orient="records")
+        _json({"command": "evaluate", "ok": True, "model": args.name, "out": args.out, "summary": rows})
+        return
     print(report.markdown(ev.summary))
 
 
@@ -125,7 +154,11 @@ def cmd_validate(args: argparse.Namespace) -> None:
         problems += validate_predictions(predictions, spec, release)
     if answers is not None:
         problems += validate_answers(answers, spec, release, args.set)
-    print("\n".join(map(str, problems)) if problems else "no problems found")
+    if args.json:
+        listed = [{"level": p.level, "where": p.where, "message": p.message} for p in problems]
+        _json({"command": "validate", "ok": not has_errors(problems), "problems": listed})
+    else:
+        print("\n".join(map(str, problems)) if problems else "no problems found")
     sys.exit(1 if has_errors(problems) else 0)
 
 
@@ -160,6 +193,9 @@ def cmd_run(args: argparse.Namespace) -> None:
         done = run_classifier(model, source, args.out, ecg_ids=_id_list(args.ids, "ecg_id"), shard=(k, n))
     else:
         done = run_generator(model, source, args.out, qa_ids=_id_list(args.ids, "qa_id"), shard=(k, n))
+    if args.json:
+        _json({"command": "run", "ok": True, "items_this_call": done, "out": args.out, "shard": f"{k}/{n}"})
+        return
     print(f"{done:,} items scored in this call -> {args.out} (shard {k}/{n})")
 
 
@@ -177,6 +213,9 @@ def cmd_collect(args: argparse.Namespace) -> None:
         rows = RunStore(out, "qa_id").collect(expected)
         rows[["qa_id", "answer_text"]].to_parquet(out / "answers.parquet", index=False)
         rows[["qa_id", "answer_raw", "extra"]].to_parquet(out / "answers_raw.parquet", index=False)
+        if args.json:
+            _json({"command": "collect", "ok": True, "answers": len(rows), "file": str(out / "answers.parquet")})
+            return
         print(f"{len(rows):,} answers -> {out / 'answers.parquet'}")
         return
     expected = _id_list(args.ids, "ecg_id") or list(source.ecg_ids())
@@ -188,6 +227,10 @@ def cmd_collect(args: argparse.Namespace) -> None:
         head_map = pd.DataFrame({"head": outputs, "outputs": outputs, "transform": "identity", "match": "exact"})
     predictions = map_heads(native, head_map)
     predictions.to_parquet(out / "predictions.parquet", index=False)
+    if args.json:
+        heads, ecgs, file = predictions["head"].nunique(), native.shape[0], str(out / "predictions.parquet")
+        _json({"command": "collect", "ok": True, "heads": heads, "ecgs": ecgs, "file": file})
+        return
     print(f"{predictions['head'].nunique()} heads x {native.shape[0]:,} ECGs -> {out / 'predictions.parquet'}")
 
 
@@ -285,6 +328,54 @@ def cmd_qa_build(args: argparse.Namespace) -> None:
     print(f"{len(pairs):,} question-answer pairs for {pairs.ecg_id.nunique():,} ECGs -> {args.out}")
 
 
+def cmd_doctor(args: argparse.Namespace) -> None:
+    from .doctor import doctor
+
+    _emit(args, doctor(args.data, args.full))
+
+
+def cmd_dry_run(args: argparse.Namespace) -> None:
+    from .dryrun import dry_run
+
+    kwargs = dict(kv.split("=", 1) for kv in args.model_arg or [])
+    _emit(args, dry_run(args.model, kwargs, args.heads, args.questions_per_type, args.keep))
+
+
+def cmd_new_model(args: argparse.Namespace) -> None:
+    from .scaffold import new_model
+
+    _emit(args, new_model(args.kind, args.name, args.dir, args.force))
+
+
+def cmd_heads(args: argparse.Namespace) -> None:
+    from .scaffold import heads, heads_text
+
+    report = heads()
+    print(report.to_json() if args.json else heads_text(report))
+
+
+def cmd_card(args: argparse.Namespace) -> None:
+    from .card import make_card
+
+    _emit(args, make_card(args.results, args.out, args.run, args.judge, args.lexical, args.force))
+
+
+def cmd_skill_install(args: argparse.Namespace) -> None:
+    from .scaffold import install_skill
+
+    _emit(args, install_skill(args.agent, args.user, args.to, args.force))
+
+
+def cmd_skill_path(args: argparse.Namespace) -> None:
+    from .scaffold import skill_source
+
+    print(skill_source() / "SKILL.md")
+
+
+def _add_json(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--json", action="store_true", help="print one JSON object (for coding agents)")
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="deepecg-bench", description="Score, run and reproduce models on DeepECG-Bench.")
     ap.add_argument("--version", action="version", version=f"deepecg-bench {__version__}")
@@ -299,6 +390,7 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--replicates", type=int)
     e.add_argument("--labeler", help="directory of heartwise/Bert_diagnosis2classification_En_Fr (interpretation F1)")
     e.add_argument("--tasks", help="task file (default: the packaged one)")
+    _add_json(e)
     e.set_defaults(func=cmd_evaluate)
 
     f = sub.add_parser("floors", help="score the majority-answer and tabular floors")
@@ -333,6 +425,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--out", required=True)
     r.add_argument("--shard", default="0/1", help="k/n: this process takes identifiers k, k+n, k+2n, ...")
     r.add_argument("--ids", help="table with an ecg_id (classifier) or qa_id (generator) column: run on these only")
+    _add_json(r)
     r.set_defaults(func=cmd_run)
 
     c = sub.add_parser("collect", help="build the submission file from a run's output chunks")
@@ -340,6 +433,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--data", required=True)
     c.add_argument("--ids", help="the --ids table of the run, if one was used")
     c.add_argument("--heads", help="heads.csv mapping native outputs to benchmark heads (classifiers)")
+    _add_json(c)
     c.set_defaults(func=cmd_collect)
 
     rd = sub.add_parser("render", help="draw ECG page images from the WFDB records (needs the [render] extra)")
@@ -355,6 +449,7 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--release", help="a released folder: check exactly what scoring requires")
     v.add_argument("--set", default="full", help="question set the answers are meant for (full, generative_1k)")
     v.add_argument("--spec", help="spec file (default: the packaged one)")
+    _add_json(v)
     v.set_defaults(func=cmd_validate)
 
     sp = sub.add_parser("spec", help="write the label-free spec of a release folder")
@@ -405,6 +500,56 @@ def build_parser() -> argparse.ArgumentParser:
     lx.add_argument("--name", default="model")
     lx.add_argument("--workers", type=int, default=8)
     lx.set_defaults(func=cmd_lexical)
+
+    dc = sub.add_parser("doctor", help="check the installation and a dataset folder, and say what to do next")
+    dc.add_argument("--data", help="the DeepECG-Bench folder (PhysioNet layout)")
+    dc.add_argument("--full", action="store_true", help="verify every file against SHA256SUMS.txt (reads 1.6 GB)")
+    _add_json(dc)
+    dc.set_defaults(func=cmd_doctor)
+
+    dr = sub.add_parser("dry-run", help="try a model wrapper on synthetic data (no restricted data needed)")
+    dr.add_argument("--model", required=True, help="package.module:Class implementing Classifier or Generator")
+    dr.add_argument("--model-arg", action="append", help="KEY=VALUE passed to the model class (repeatable)")
+    dr.add_argument("--heads", help="heads.csv mapping the classifier's outputs to benchmark heads")
+    dr.add_argument("--questions-per-type", type=int, default=1, help="generators: questions asked per question type")
+    dr.add_argument("--keep", help="keep the synthetic folder and the run here (no patient data)")
+    _add_json(dr)
+    dr.set_defaults(func=cmd_dry_run)
+
+    nm = sub.add_parser("new-model", help="write a model wrapper to fill in (NAME.py)")
+    nm.add_argument("--kind", required=True, choices=["classifier", "generator"])
+    nm.add_argument("--name", required=True, help="model name; also the module name (lower case, digits, _)")
+    nm.add_argument("--dir", default=".", help="folder for NAME.py (default: the current folder)")
+    nm.add_argument("--force", action="store_true", help="replace an existing NAME.py")
+    _add_json(nm)
+    nm.set_defaults(func=cmd_new_model)
+
+    hd = sub.add_parser("heads", help="list the prediction heads a classifier can submit")
+    _add_json(hd)
+    hd.set_defaults(func=cmd_heads)
+
+    cd = sub.add_parser("card", help="write the leaderboard folder of a scored model (aggregates only)")
+    cd.add_argument("--results", required=True, help="the --out folder of evaluate")
+    cd.add_argument("--run", action="append", help="the --out folder of run (repeatable): adds the model card")
+    cd.add_argument("--judge", help="the --out folder of judge score")
+    cd.add_argument("--lexical", help="the --out folder of lexical")
+    cd.add_argument("--out", required=True, help="the leaderboard folder to write")
+    cd.add_argument("--force", action="store_true", help="replace the files of an existing entry")
+    _add_json(cd)
+    cd.set_defaults(func=cmd_card)
+
+    sk = sub.add_parser("skill", help="the agent skill (Agent Skills format)").add_subparsers(
+        dest="skill_cmd", required=True
+    )
+    si = sk.add_parser("install", help="copy the skill to the skill folder of a coding agent")
+    si.add_argument("--agent", choices=["claude", "copilot", "gemini", "agents"], help="agent whose folder to use")
+    si.add_argument("--user", action="store_true", help="the agent's user folder (all projects), not the project's")
+    si.add_argument("--to", help="any skill folder (the skill goes to TO/deepecg-bench)")
+    si.add_argument("--force", action="store_true", help="replace an installed copy")
+    _add_json(si)
+    si.set_defaults(func=cmd_skill_install)
+    sp = sk.add_parser("path", help="print the path of the packaged SKILL.md")
+    sp.set_defaults(func=cmd_skill_path)
     return ap
 
 

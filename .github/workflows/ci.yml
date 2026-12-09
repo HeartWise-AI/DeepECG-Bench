@@ -64,6 +64,16 @@ jobs:
             --predictions "$GITHUB_WORKSPACE/tests/data/submissions/predictions_full.parquet"
           /tmp/clean/bin/deepecg-bench evaluate --release "$GITHUB_WORKSPACE/tests/data/release" --name smoke \
             --predictions "$GITHUB_WORKSPACE/tests/data/submissions/predictions_full.parquet" --replicates 20 --out /tmp/out
+      - name: Agent commands from the installed package (skill and dry-run data are packaged)
+        working-directory: /tmp
+        run: |
+          /tmp/clean/bin/deepecg-bench heads --json > /dev/null
+          test -f "$(/tmp/clean/bin/deepecg-bench skill path)"
+          /tmp/clean/bin/deepecg-bench doctor --json > /dev/null
+          /tmp/clean/bin/pip install "$(ls "$GITHUB_WORKSPACE"/dist/*.whl)[run]"
+          /tmp/clean/bin/deepecg-bench new-model --kind classifier --name ci_model
+          sed -i 's/        raise NotImplementedError(.*)/        return np.zeros((len(batch), len(self.outputs)))/' ci_model.py
+          /tmp/clean/bin/deepecg-bench dry-run --model ci_model:CiModel --json > /dev/null
 
   secrets:
     runs-on: ubuntu-latest

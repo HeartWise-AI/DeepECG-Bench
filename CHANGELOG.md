@@ -11,6 +11,10 @@ ground-truth files) and `tasks_hash` (`tasks.yaml`); a change to either is liste
 - `tasks_hash` is now the SHA-256 of the parsed task content (comments and layout do not change it):
   `75566d5ea517060d77d2626ab5593274ec0a1b601a261f0f533f0497eb06a06d`.
 
+### Baselines
+- Gemini 4 Neon (`gemini_4_neon`, Google Gemini API) added as the twelfth generative baseline: its judge and lexical
+  summaries are in `reproduce/expected`, and `reproduce/` reproduces them exactly from the inference package.
+
 ### Code
 - Scoring package imported unchanged from the code that scored the published results; formatting only afterwards
   (same syntax tree).
@@ -25,8 +29,8 @@ ground-truth files) and `tasks_hash` (`tasks.yaml`); a change to either is liste
 - `render`: ECG page images from the WFDB records (the DeepECG-PNG training renderer, unchanged).
 - `judge score` and `judge fill`: the ECG LLM judge (HeartWise-AI/ECG_LLM_Judge @eeca37c, unchanged) with the reader
   routes of the published judge results; offline scoring from the authors' judge cache reproduces the
-  published judge summaries of all 11 generative models.
-- `lexical`: ROUGE-1/2/L, BLEU-4 and METEOR as in the published results (identical for all 11 generative models with
+  published judge summaries of all 12 generative models.
+- `lexical`: ROUGE-1/2/L, BLEU-4 and METEOR as in the published results (identical for all 12 generative models with
   the published package versions).
 - `reproduce/`: recomputes every published baseline number from the baseline outputs (the authors' inference
   package, not part of the PhysioNet release) and compares it

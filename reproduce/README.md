@@ -7,7 +7,7 @@ model is run and no API is called. Two folders are needed:
 - `--outputs`: the baseline outputs, i.e. the authors' inference package. It is not part of the PhysioNet release
   (the outputs are derived from credentialed data and are kept by the authors). Layout: `models.csv` (model, type,
   folder), `classifiers/<model>/predictions.parquet` (per-ECG scores of the 16 classifiers),
-  `generative/<model>/answers.parquet` (answers of the 11 generative models), `subsets/` (the 1,000-ECG generative
+  `generative/<model>/answers.parquet` (answers of the 12 generative models), `subsets/` (the 1,000-ECG generative
   subset) and `judge_cache/` (every judge extraction and reading behind the published judge results).
 
 ```bash

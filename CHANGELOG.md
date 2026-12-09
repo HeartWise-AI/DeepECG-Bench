@@ -11,6 +11,10 @@ ground-truth files) and `tasks_hash` (`tasks.yaml`); a change to either is liste
 - `tasks_hash` is now the SHA-256 of the parsed task content (comments and layout do not change it):
   `75566d5ea517060d77d2626ab5593274ec0a1b601a261f0f533f0497eb06a06d`.
 
+### Data access
+- The dataset is distributed by PhysioNet under restricted access with the PhysioNet Restricted Health Data
+  License 1.5.0 (registered users who sign the data use agreement); the documentation no longer says credentialed access.
+
 ### Baselines
 - Gemini 4 Neon (`gemini_4_neon`, Google Gemini API) added as the twelfth generative baseline: its judge and lexical
   summaries are in `reproduce/expected`, and `reproduce/` reproduces them exactly from the inference package.

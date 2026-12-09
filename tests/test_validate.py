@@ -1,4 +1,4 @@
-"""Submission checks on the synthetic release, in public mode (spec only) and credentialed mode (with the release)."""
+"""Submission checks on the synthetic release, in public mode (spec only) and release mode (with the release)."""
 
 from __future__ import annotations
 

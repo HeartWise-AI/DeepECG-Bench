@@ -1,4 +1,4 @@
-"""Label-free description of a benchmark release, used to check submissions without the credentialed data.
+"""Label-free description of a benchmark release, used to check submissions without the restricted-access data.
 
 ``spec.json`` holds counts, SHA-256 hashes of the identifier sets, the prediction heads and the question types. It holds
 no labels and no mapping between questions and ECGs, so it can be public. Build it from a release folder with

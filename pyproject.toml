@@ -142,7 +142,7 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
-markers = ["server: needs the credentialed release (skipped in public CI)"]
+markers = ["server: needs the restricted-access release (skipped in public CI)"]
 
 [tool.importlinter]
 root_package = "deepecg_bench"

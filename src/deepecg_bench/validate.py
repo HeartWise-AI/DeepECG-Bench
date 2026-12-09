@@ -1,8 +1,8 @@
 """Check a submission before scoring or before sending it to the leaderboard.
 
 Two modes. Without a release (public mode) the checks need only the label-free :class:`~.spec.BenchmarkSpec`: file
-format, identifiers, values, and coverage through the hashes of the identifier sets. With a release (credentialed
-mode) the checks are exactly what :func:`~.evaluate.evaluate` requires.
+format, identifiers, values, and coverage through the hashes of the identifier sets. With a release (release
+mode, restricted access) the checks are exactly what :func:`~.evaluate.evaluate` requires.
 
 Scoring itself is lenient (it keeps the first of duplicate rows and ignores unknown heads); this module makes those
 cases visible instead.

@@ -1,6 +1,6 @@
 """Synthetic DeepECG-Bench release for tests and public CI.
 
-Same files, column names, column order and value formats as the credentialed release, but every value is random: no
+Same files, column names, column order and value formats as the restricted-access release, but every value is random: no
 patient data. The question-answer pairs are written by the real generator (``deepecg_bench.qagen``), so every answer
 format matches the released ones. The files are built once by ``tools/make_test_data.py`` and committed; tests read
 the committed files, so they do not depend on random-number streams of a given numpy version.

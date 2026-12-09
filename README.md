@@ -6,7 +6,8 @@ question-answer pairs, and (soon) run the published baselines and reproduce the 
 The benchmark has 25,000 resting 12-lead ECGs from 14,815 patients at the Montreal Heart Institute, with 77 diagnostic
 labels, clinical endpoints (structural heart disease, LVEF of 40% or less, acute coronary occlusion, incident atrial
 fibrillation at 2 and 5 years) and 125,100 question-answer pairs. The data are distributed by PhysioNet under
-credentialed access ([link]). **This repository holds no patient data.**
+restricted access: registered PhysioNet users who sign the data use agreement, the PhysioNet Restricted Health
+Data License 1.5.0 ([link]). **This repository holds no patient data.**
 
 ## Install
 
@@ -131,4 +132,4 @@ between CPUs); a change to them needs a stated reason in [CHANGELOG.md](CHANGELO
 
 ## License and citation
 
-Code: MIT ([LICENSE](LICENSE)). Data: PhysioNet credentialed licence. Please cite the dataset and the paper ([reference]).
+Code: MIT ([LICENSE](LICENSE)). Data: PhysioNet Restricted Health Data License 1.5.0 (restricted access). Please cite the dataset and the paper ([reference]).

@@ -89,6 +89,11 @@ deepecg-bench run     --model mypkg.models:MyClassifier --data /path/to/deepecg-
 deepecg-bench collect --out runs/my_model --data /path/to/deepecg-bench [--heads heads.csv]
 ```
 
+The paper scored the generative models on the 1,000-ECG generative set (5,497 questions). Its list is part of the
+package (`src/deepecg_bench/subset_lists/generative_1k.csv`: `ecg_id`, the WFDB record name, and `path`, the record
+path in the PhysioNet folder). Use it by name: `run --set generative_1k`, `collect --set generative_1k`,
+`render --set generative_1k` (its 1,000 pages only), and `--subset generative_1k` for `judge` and `lexical`.
+
 `runners/` holds the published baselines, each with its own environment and a check against the published run:
 
 | runner | reads | check on the public WFDB data |
@@ -135,7 +140,7 @@ the judge's model for what the cache lacks and writes it to a cache folder; then
 ```bash
 deepecg-bench judge fill  --answers answers.parquet --release /path/to/deepecg-bench --out my_judge_cache
 deepecg-bench judge score --answers answers.parquet --release /path/to/deepecg-bench --cache my_judge_cache \
-    [--subset generative_ecgs.csv] --name my_model --out results/my_model_judge
+    [--subset generative_1k] --name my_model --out results/my_model_judge
 ```
 
 The cache behind the published judge results is part of the authors' baseline outputs (see `reproduce/`), not of the

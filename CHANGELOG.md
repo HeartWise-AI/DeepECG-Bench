@@ -11,6 +11,12 @@ ground-truth files) and `tasks_hash` (`tasks.yaml`); a change to either is liste
 - `tasks_hash` is now the SHA-256 of the parsed task content (comments and layout do not change it):
   `75566d5ea517060d77d2626ab5593274ec0a1b601a261f0f533f0497eb06a06d`.
 
+### Generative set
+- The list of the 1,000 ECGs of the generative set (5,497 questions, `generative_1k`) is part of the package:
+  `subset_lists/generative_1k.csv` with the WFDB record name (`ecg_id`) and record path (`path`) of each ECG. Their
+  questions are exactly the published `generative_1k` question set (same SHA-256 as in `spec.json`). `run`, `collect`
+  and `render` take `--set NAME`; `judge` and `lexical` take a subset name for `--subset`.
+
 ### Coding agents
 - New commands for people and coding agents: `doctor` (installation and dataset checks), `new-model` (wrapper
   template), `heads` (prediction heads), `dry-run` (a wrapper on 12 synthetic ECGs, no restricted data), `card`

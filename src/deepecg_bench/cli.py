@@ -7,9 +7,9 @@ Each command only parses arguments and calls one library function; the logic liv
     deepecg-bench selftest --release DIR
     deepecg-bench table    --results DIR [DIR ...] [--out table.md]
     deepecg-bench compare  --a DIR --b DIR
-    deepecg-bench run      --model package.module:Class --data DIR --out DIR [--shard k/n] [--ids FILE]
-    deepecg-bench collect  --out DIR --data DIR [--heads heads.csv]
-    deepecg-bench render   --data DIR --out DIR/pages [--workers N]
+    deepecg-bench run      --model package.module:Class --data DIR --out DIR [--shard k/n] [--ids FILE | --set NAME]
+    deepecg-bench collect  --out DIR --data DIR [--heads heads.csv] [--ids FILE | --set NAME]
+    deepecg-bench render   --data DIR --out DIR/pages [--workers N] [--ids FILE | --set NAME]
     deepecg-bench validate [--predictions P] [--answers A] [--release DIR] [--set full|generative_1k]
     deepecg-bench spec     --release DIR --out spec.json [--question-set NAME=FILE]
     deepecg-bench qa regenerate --release DIR
@@ -37,7 +37,7 @@ import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 
@@ -48,6 +48,9 @@ from .provenance import environment, file_record
 from .release import load_release
 from .selftest import selftest
 from .tasks import load_tasks
+
+if TYPE_CHECKING:
+    from .inputs import InputSource
 
 __all__ = ["main", "selftest"]
 
@@ -180,6 +183,39 @@ def _id_list(path: str | None, column: str) -> list[str] | None:
     return None if table is None else table[column].astype(str).tolist()
 
 
+def _subset_record(value: str | None) -> dict[str, str] | None:
+    """The manifest record of ``--subset``: a subset name with the SHA-256 of its packaged list, or the file's record."""
+    from .subsets import LISTS, subset_names
+
+    if value in subset_names():
+        return {"subset": value, **(file_record(LISTS / f"{value}.csv") or {})}
+    return file_record(value)
+
+
+def _ecgs(value: str | None) -> list[str] | None:
+    """``--subset``: a subset name (for example generative_1k) or a table with an ecg_id column."""
+    from .subsets import ecg_list
+
+    return ecg_list(value)
+
+
+def _subset_ecgs(name: str | None) -> list[str] | None:
+    """The ECGs of a named subset (``--set``), or None."""
+    if name is None:
+        return None
+    from .subsets import load_subset
+
+    return load_subset(name)["ecg_id"].tolist()
+
+
+def _subset_questions(source: InputSource, ecgs: list[str] | None) -> list[str] | None:
+    """The question ids of the dataset's questions about ``ecgs`` (None: no subset)."""
+    if ecgs is None:
+        return None
+    wanted = set(ecgs)
+    return [q.qa_id for q in source.questions() if q.ecg_id in wanted]
+
+
 def cmd_run(args: argparse.Namespace) -> None:
     from .inputs import WFDBSource
     from .models import Classifier, load_model
@@ -189,10 +225,13 @@ def cmd_run(args: argparse.Namespace) -> None:
     model = load_model(args.model, **kwargs)
     source = WFDBSource(args.data, pages=args.pages)
     k, n = (int(x) for x in args.shard.split("/"))
+    subset = _subset_ecgs(args.set)
     if isinstance(model, Classifier):
-        done = run_classifier(model, source, args.out, ecg_ids=_id_list(args.ids, "ecg_id"), shard=(k, n))
+        ecg_ids = subset if subset is not None else _id_list(args.ids, "ecg_id")
+        done = run_classifier(model, source, args.out, ecg_ids=ecg_ids, shard=(k, n))
     else:
-        done = run_generator(model, source, args.out, qa_ids=_id_list(args.ids, "qa_id"), shard=(k, n))
+        qa_ids = _subset_questions(source, subset) if subset is not None else _id_list(args.ids, "qa_id")
+        done = run_generator(model, source, args.out, qa_ids=qa_ids, shard=(k, n))
     if args.json:
         _json({"command": "run", "ok": True, "items_this_call": done, "out": args.out, "shard": f"{k}/{n}"})
         return
@@ -208,8 +247,11 @@ def cmd_collect(args: argparse.Namespace) -> None:
     if first is None:
         raise SystemExit(f"no output chunks in {out / 'chunks'}")
     source = WFDBSource(args.data)
+    subset = _subset_ecgs(args.set)
     if "qa_id" in pd.read_parquet(first).columns:
-        expected = _id_list(args.ids, "qa_id") or [q.qa_id for q in source.questions()]
+        expected = (
+            _subset_questions(source, subset) or _id_list(args.ids, "qa_id") or [q.qa_id for q in source.questions()]
+        )
         rows = RunStore(out, "qa_id").collect(expected)
         rows[["qa_id", "answer_text"]].to_parquet(out / "answers.parquet", index=False)
         rows[["qa_id", "answer_raw", "extra"]].to_parquet(out / "answers_raw.parquet", index=False)
@@ -218,7 +260,7 @@ def cmd_collect(args: argparse.Namespace) -> None:
             return
         print(f"{len(rows):,} answers -> {out / 'answers.parquet'}")
         return
-    expected = _id_list(args.ids, "ecg_id") or list(source.ecg_ids())
+    expected = subset or _id_list(args.ids, "ecg_id") or list(source.ecg_ids())
     native = RunStore(out, "ecg_id").collect(expected)
     native.to_parquet(out / "native.parquet", index=False)
     outputs = [c for c in native.columns if c not in {"ecg_id", "error"}]
@@ -237,7 +279,8 @@ def cmd_collect(args: argparse.Namespace) -> None:
 def cmd_render(args: argparse.Namespace) -> None:
     from .render import render_dataset
 
-    n = render_dataset(args.data, args.out, _id_list(args.ids, "ecg_id"), args.workers)
+    ecg_ids = _subset_ecgs(args.set) or _id_list(args.ids, "ecg_id")
+    n = render_dataset(args.data, args.out, ecg_ids, args.workers)
     print(f"{n:,} ECG pages in {args.out}")
 
 
@@ -253,7 +296,7 @@ def cmd_judge_score(args: argparse.Namespace) -> None:
     from .judge import JudgeCache, score_answers
 
     per, summary = score_answers(
-        _answers(args.answers), args.release, JudgeCache.load(*args.cache), _id_list(args.subset, "ecg_id"),
+        _answers(args.answers), args.release, JudgeCache.load(*args.cache), _ecgs(args.subset),
         args.name, args.resent,
     )  # fmt: skip
     out = Path(args.out)
@@ -263,7 +306,7 @@ def cmd_judge_score(args: argparse.Namespace) -> None:
     manifest = {
         "name": args.name,
         "answers": file_record(args.answers),
-        "subset": file_record(args.subset),
+        "subset": _subset_record(args.subset),
         "cache": [Path(c).name for c in args.cache],
         "resent_extractions": args.resent,
         "judge_code": "HeartWise-AI/ECG_LLM_Judge@eeca37c (vendored)",
@@ -282,7 +325,7 @@ def cmd_judge_fill(args: argparse.Namespace) -> None:
     provider = FireworksProvider(args.judge_model)
     cache = JudgeCache.load(*args.cache, out)
     texts, reads, errors = fill(
-        _answers(args.answers), args.release, cache, out, provider, _id_list(args.subset, "ecg_id"), args.workers
+        _answers(args.answers), args.release, cache, out, provider, _ecgs(args.subset), args.workers
     )
     print(f"{texts:,} texts extracted, {reads:,} readings made ({errors:,} with an error) by {provider.model} -> {out}")
 
@@ -290,13 +333,13 @@ def cmd_judge_fill(args: argparse.Namespace) -> None:
 def cmd_lexical(args: argparse.Namespace) -> None:
     from .lexical import ALL, METRICS, score_answers, summarise
 
-    per = score_answers(_answers(args.answers), args.release, _id_list(args.subset, "ecg_id"), args.workers)
+    per = score_answers(_answers(args.answers), args.release, _ecgs(args.subset), args.workers)
     summary = summarise(per, args.release, args.name)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     per.to_parquet(out / "lexical_items.parquet", index=False)
     summary.to_csv(out / "lexical_summary.csv", index=False)
-    manifest = {"name": args.name, "answers": file_record(args.answers), "subset": file_record(args.subset),
+    manifest = {"name": args.name, "answers": file_record(args.answers), "subset": _subset_record(args.subset),
                 "environment": environment()}  # fmt: skip
     (out / "lexical_manifest.json").write_text(json.dumps(manifest, indent=2))
     print(summary[summary.category == ALL][["questions", *METRICS]].round(4).to_string(index=False))
@@ -425,6 +468,9 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--out", required=True)
     r.add_argument("--shard", default="0/1", help="k/n: this process takes identifiers k, k+n, k+2n, ...")
     r.add_argument("--ids", help="table with an ecg_id (classifier) or qa_id (generator) column: run on these only")
+    r.add_argument(
+        "--set", help="named ECG subset: run on these ECGs (generators: on all their questions); e.g. generative_1k"
+    )
     _add_json(r)
     r.set_defaults(func=cmd_run)
 
@@ -432,6 +478,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--out", required=True, help="the --out folder of the run")
     c.add_argument("--data", required=True)
     c.add_argument("--ids", help="the --ids table of the run, if one was used")
+    c.add_argument("--set", help="the --set of the run, if one was used")
     c.add_argument("--heads", help="heads.csv mapping native outputs to benchmark heads (classifiers)")
     _add_json(c)
     c.set_defaults(func=cmd_collect)
@@ -440,6 +487,7 @@ def build_parser() -> argparse.ArgumentParser:
     rd.add_argument("--data", required=True)
     rd.add_argument("--out", required=True, help="output folder (use <data>/pages to make run --data find them)")
     rd.add_argument("--ids", help="table with an ecg_id column: draw these only")
+    rd.add_argument("--set", help="named ECG subset: draw its pages only (e.g. generative_1k)")
     rd.add_argument("--workers", type=int, default=1)
     rd.set_defaults(func=cmd_render)
 
@@ -482,7 +530,10 @@ def build_parser() -> argparse.ArgumentParser:
         j.add_argument("--answers", required=True, help="qa_id, answer_text (parquet or CSV)")
         j.add_argument("--release", required=True)
         j.add_argument("--cache", nargs="+", default=[], help="judge cache folders")
-        j.add_argument("--subset", help="table with an ecg_id column: judge the questions of these ECGs only")
+        j.add_argument(
+            "--subset",
+            help="subset name (e.g. generative_1k) or table with an ecg_id column: these ECGs' questions only",
+        )
         j.add_argument("--out", required=True, help="score: result folder; fill: folder for the new cache files")
         if name == "score":
             j.add_argument("--name", default="model")
@@ -495,7 +546,9 @@ def build_parser() -> argparse.ArgumentParser:
     lx = sub.add_parser("lexical", help="ROUGE, BLEU-4 and METEOR of answers (needs the [lexical] extra and NLTK data)")
     lx.add_argument("--answers", required=True, help="qa_id, answer_text (parquet or CSV)")
     lx.add_argument("--release", required=True)
-    lx.add_argument("--subset", help="table with an ecg_id column: these ECGs' questions only")
+    lx.add_argument(
+        "--subset", help="subset name (e.g. generative_1k) or table with an ecg_id column: these ECGs' questions only"
+    )
     lx.add_argument("--out", required=True)
     lx.add_argument("--name", default="model")
     lx.add_argument("--workers", type=int, default=8)

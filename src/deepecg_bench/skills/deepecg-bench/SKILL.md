@@ -53,7 +53,8 @@ info, `detail`) and `next` (the commands to run next). The exit code is 1 when a
    the estimated length of the real run. Fix the wrapper and repeat; see references/troubleshooting.md.
 5. **Check the dataset.** `deepecg-bench doctor --data DATA --json` must report the released ECG and question sets and
    comparable ground truth. Image models need the pages first:
-   `deepecg-bench render --data DATA --out DATA/pages --workers 8` (about 2 hours for 25,000 pages with 8 workers).
+   `deepecg-bench render --data DATA --out DATA/pages --workers 8` (about 2 hours for 25,000 pages with 8 workers;
+   add `--set generative_1k` to draw only the 1,000 pages of the generative set).
 6. **Real run** (long: start it in the background, it can be resumed; with several GPUs, one process per GPU with
    `--shard k/n`):
    ```
@@ -62,8 +63,10 @@ info, `detail`) and `next` (the commands to run next). The exit code is 1 when a
    deepecg-bench validate --predictions runs/NAME/predictions.parquet --release DATA --json   # or --answers
    deepecg-bench evaluate --release DATA --name NAME --predictions runs/NAME/predictions.parquet --out results/NAME --json
    ```
-   Generators use `--answers runs/NAME/answers.parquet`, and are also scored with `lexical` (local) and the LLM judge
-   (`judge fill`, then `judge score`; rule 2 applies to `judge fill`). See references/workflow.md.
+   Generators: the paper scored them on the 1,000-ECG generative set (5,497 questions). Add `--set generative_1k` to
+   `run` and `collect`, check with `validate --answers runs/NAME/answers.parquet --set generative_1k`, and score with
+   `lexical` (local) and the LLM judge (`judge fill`, then `judge score`; rule 2 applies to `judge fill`), each with
+   `--subset generative_1k`. `evaluate` scores answers to all 125,100 questions. See references/workflow.md.
 7. **Report to the user** the primary metrics with their 95% confidence intervals from `evaluate --json` (meaning of
    each metric: references/workflow.md). Do not report scores of the dry run: they are on random data.
 8. **Leaderboard folder (optional).**

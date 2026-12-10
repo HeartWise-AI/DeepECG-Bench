@@ -6,8 +6,8 @@ question-answer pairs, and (soon) run the published baselines and reproduce the 
 The benchmark has 25,000 resting 12-lead ECGs from 14,815 patients at the Montreal Heart Institute, with 77 diagnostic
 labels, clinical endpoints (structural heart disease, LVEF of 40% or less, acute coronary occlusion, incident atrial
 fibrillation at 2 and 5 years) and 125,100 question-answer pairs. The data are distributed by PhysioNet under
-restricted access: registered PhysioNet users who sign the data use agreement, the PhysioNet Restricted Health
-Data License 1.5.0 ([link]). **This repository holds no patient data.**
+credentialed access: credentialed PhysioNet users who complete the CITI "Data or Specimens Only Research" training and
+sign the data use agreement of the PhysioNet Credentialed Health Data License 1.5.0 ([link]). **This repository holds no patient data.**
 
 ## Install
 
@@ -18,9 +18,10 @@ pip install "deepecg-bench[run,render] @ git+https://github.com/HeartWise-AI/Dee
 pip install "deepecg-bench[judge] @ git+https://github.com/HeartWise-AI/DeepECG-Bench"        # + LLM judge for free-text answers
 ```
 
-Models that read images need the ECG pages: `deepecg-bench render --data DIR --out DIR/pages --workers 8` draws them
-from the WFDB records with the DeepECG-PNG page renderer (about 2 s per page per worker: 25,000 pages take about
-2 hours with 8 workers).
+The dataset folder includes the ECG page images (`pages/<record path>.png`): the pages that the image models of the
+paper read, drawn with the DeepECG-PNG page renderer from the original recordings. `run` reads them. To draw pages from
+the WFDB records with the same renderer (for example for other ECGs), use
+`deepecg-bench render --data DIR --out DIR/pages --workers 8` (about 2 s per page per worker).
 
 Python 3.10 or newer. The published results were scored with numpy 1.26.4, pandas 2.3.3 and scikit-learn 1.7.2; every
 result records the versions it was scored with.
@@ -92,7 +93,7 @@ deepecg-bench collect --out runs/my_model --data /path/to/deepecg-bench [--heads
 The paper scored the generative models on the 1,000-ECG generative set (5,497 questions). Its list is part of the
 package (`src/deepecg_bench/subset_lists/generative_1k.csv`: `ecg_id`, the WFDB record name, and `path`, the record
 path in the PhysioNet folder). Use it by name: `run --set generative_1k`, `collect --set generative_1k`,
-`render --set generative_1k` (its 1,000 pages only), and `--subset generative_1k` for `judge` and `lexical`.
+and `--subset generative_1k` for `judge` and `lexical`.
 
 `runners/` holds the published baselines, each with its own environment and a check against the published run:
 
@@ -167,4 +168,4 @@ between CPUs); a change to them needs a stated reason in [CHANGELOG.md](CHANGELO
 
 ## License and citation
 
-Code: MIT ([LICENSE](LICENSE)). Data: PhysioNet Restricted Health Data License 1.5.0 (restricted access). Please cite the dataset and the paper ([reference]).
+Code: MIT ([LICENSE](LICENSE)). Data: PhysioNet Credentialed Health Data License 1.5.0 (credentialed access). Please cite the dataset and the paper ([reference]).

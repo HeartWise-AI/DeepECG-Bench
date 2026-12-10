@@ -1,4 +1,4 @@
-"""Dry run: try a model wrapper on synthetic data before the real run, without the restricted-access data.
+"""Dry run: try a model wrapper on synthetic data before the real run, without the credentialed data.
 
 ``deepecg-bench dry-run --model package.module:Class`` builds a small folder in the PhysioNet layout from the package's
 synthetic tables (12 ECGs, 67 questions of all 14 question types; random values, no patient data), with ECG-like

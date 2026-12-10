@@ -9,7 +9,7 @@
 
 It refuses tables with ``ecg_id``, ``qa_id`` or ``patient_id`` columns and results scored on another ground truth or
 task definition than the published benchmark, and warns about absolute paths. Per-ECG and per-question outputs never go
-into this folder: they are derived from restricted-access data.
+into this folder: they are derived from credentialed data.
 """
 
 from __future__ import annotations

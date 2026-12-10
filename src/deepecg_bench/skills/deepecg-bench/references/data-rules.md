@@ -1,8 +1,9 @@
 # Data rules
 
-DeepECG-Bench is distributed by PhysioNet under restricted access: each user signs the data use agreement of the
-PhysioNet Restricted Health Data License 1.5.0 (`LICENSE.txt` in the dataset folder). The person who signed it holds
-the access; you act for that person, on that person's machine.
+DeepECG-Bench is distributed by PhysioNet under credentialed access: each user is a credentialed PhysioNet user, has
+completed the CITI "Data or Specimens Only Research" training and signs the data use agreement of the PhysioNet
+Credentialed Health Data License 1.5.0 (`LICENSE.txt` in the dataset folder). The person who signed it holds the access;
+you act for that person, on that person's machine.
 
 ## Why the rules exist
 

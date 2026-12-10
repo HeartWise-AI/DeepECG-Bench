@@ -3,7 +3,7 @@
 The bootstrap draws must be identical on every platform and package version. Values may differ only by floating-point
 rounding (1e-12): sums of floats depend on the CPU's vector instructions, so a different machine can change the last
 digit (seen: 4e-15 on GitHub runners with the published versions). Identity with the published results is checked on
-the restricted-access release, not here.
+the credentialed release, not here.
 """
 
 from __future__ import annotations

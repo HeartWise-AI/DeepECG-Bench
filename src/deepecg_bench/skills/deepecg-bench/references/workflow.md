@@ -28,7 +28,7 @@ A wrapper is a class with `name`, `needs`, `batch_size`, `card` and one method; 
 |---|---|
 | `signal=True` | `ECGRecord.signal`: (leads, 2500) float32 in mV, `ECGRecord.fs` = 250 Hz |
 | `leads=(...)` | lead order; default I, II, III, aVR, aVL, aVF, V1-V6; a subset is allowed |
-| `image=True` | `ECGRecord.image`: path of the page PNG (draw the pages first with `render`) |
+| `image=True` | `ECGRecord.image`: path of the page PNG (`DATA/pages/<record path>.png`, part of the dataset) |
 | `metadata=(...)` | columns of `metadata.csv` (age, sex, machine measurements); `ecg_type` and `patient_id` are refused |
 
 Resampling, filtering and normalisation belong in the wrapper, exactly as in training. Model arguments:
@@ -58,7 +58,7 @@ was trained for that concept; tell the user which heads are mapped.
 - Start long runs in the background (for example in tmux or with nohup) and check them with the command's output file
   or `run --json` again (it reports the items done in that call).
 - `--set generative_1k` runs the 1,000 ECGs of the paper's generative set (for a generator: all their 5,497
-  questions); give the same `--set` to `collect` (and to `render` to draw only these pages). The list is in the package
+  questions); give the same `--set` to `collect`. The list is in the package
   (`deepecg_bench/subset_lists/generative_1k.csv`: `ecg_id` = WFDB record name, `path` = record path).
   `validate --answers FILE --set generative_1k` checks that answers cover exactly these questions.
 - `--ids FILE` (a table with an `ecg_id` or `qa_id` column) runs any other subset; give the same file to

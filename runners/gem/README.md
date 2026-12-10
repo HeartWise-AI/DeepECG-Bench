@@ -4,7 +4,7 @@
 |---|---|
 | Weights | Hugging Face `LANSG/GEM` @ `69ae5d620e7bbca8c9c6e76d0f75ae160ac137fa`; ECG tower `cpt_wfep_epoch_20.pt` (ECG-CoCa, from the authors' Google Drive link in the GEM README; SHA-256 checked); the vision tower `openai/clip-vit-large-patch14-336` and the tower's text encoder `ncbi/MedCPT-Query-Encoder` are downloaded by GEM's code without a pinned revision (the published run used MedCPT @d83a36cc) |
 | Code | github.com/lanxiang1017/GEM @ `c8a580faae819c57c008e94fa080f5d3c6881769` (Apache-2.0), installed from a clone (see below) |
-| Input | the ECG page (`deepecg-bench render`) through GEM's `process_images` with the released `image_aspect_ratio: "ori"` (shortest side 336, then a 336 x 336 centre crop: the model sees the middle of the page); the signal resampled to 500 Hz (`resample_poly(x, 2, 1)`), leads in GEM's training order (I, II, III, aVR, aVF, aVL, V1-V6) |
+| Input | the ECG page (`pages/` of the dataset folder) through GEM's `process_images` with the released `image_aspect_ratio: "ori"` (shortest side 336, then a 336 x 336 centre crop: the model sees the middle of the page); the signal resampled to 500 Hz (`resample_poly(x, 2, 1)`), leads in GEM's training order (I, II, III, aVR, aVF, aVL, V1-V6) |
 | Decoding | fp16, greedy, 1 beam, at most 1,024 new tokens, one question per call, prompt template `llava_v1` |
 | Environment | `requirements.lock` (the environment of the published run: torch 2.1.2, transformers 4.37.2, timm 0.6.13) |
 
@@ -12,8 +12,7 @@
 git clone https://github.com/lanxiang1017/GEM && git -C GEM checkout c8a580faae819c57c008e94fa080f5d3c6881769
 pip install -r runners/gem/requirements.lock
 pip install -e GEM          # editable: a normal install leaves out the tower's model configuration files
-pip install -e ".[run,render]"
-deepecg-bench render --data /path/to/deepecg-bench --out /path/to/deepecg-bench/pages --workers 8
+pip install -e ".[run]"
 deepecg-bench run --model runners.gem.adapter:GEM --model-arg ecg_tower=/path/to/cpt_wfep_epoch_20.pt \
     --data /path/to/deepecg-bench --out runs/gem_7b [--ids questions.csv]
 deepecg-bench collect --out runs/gem_7b --data /path/to/deepecg-bench

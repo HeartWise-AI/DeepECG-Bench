@@ -167,9 +167,9 @@ def _dataset(report: Report, root: Path, full: bool) -> None:
     else:
         report.add(
             "pages",
-            "info",
-            f"{n_pages:,} of {n_ecg:,} page images; image models need them first: "
-            f"deepecg-bench render --data {root} --out {pages} --workers 8",
+            "warn" if released_ecgs else "info",
+            f"{n_pages:,} of {n_ecg:,} page images in pages/ (the released folder has one per ECG, read by image "
+            f"models); `deepecg-bench render --data {root} --out {pages}` draws pages from the WFDB records",
         )
     licence = root / "LICENSE.txt"
     if licence.exists():

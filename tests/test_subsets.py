@@ -23,7 +23,7 @@ def test_generative_1k_lists_record_names_and_paths():
         folder, name = re.fullmatch(r"waveforms/(\d{3})/(ECG_\d{6})", path).groups()
         assert name == ecg_id and int(folder) == (int(ecg_id[4:]) - 1) // 1000
     assert load_spec().question_sets["generative_1k"].count == 5497  # the questions of these ECGs (checked on the
-    # restricted-access release: same SHA-256 as the published question set)
+    # credentialed release: same SHA-256 as the published question set)
 
 
 def test_unknown_subset_and_tables(tmp_path):

@@ -25,9 +25,17 @@ ground-truth files) and `tasks_hash` (`tasks.yaml`); a change to either is liste
 - The agent skill `deepecg-bench` (Agent Skills format) is part of the package, with its data rules; `AGENTS.md` and
   `CLAUDE.md` point agents to it.
 
-### Data access
-- The dataset is distributed by PhysioNet under restricted access with the PhysioNet Restricted Health Data
-  License 1.5.0 (registered users who sign the data use agreement); the documentation no longer says credentialed access.
+### Data access and dataset (release protocol ICM 2026-3686)
+- The dataset is distributed by PhysioNet under credentialed access: the PhysioNet Credentialed Health Data License
+  1.5.0, CITI "Data or Specimens Only Research" training and a signed data use agreement, as the release protocol
+  (project ICM 2026-3686) requires.
+- `metadata.csv` no longer has the column `RestingECG_TestDemographics_AcquisitionDevice` (the protocol removes device
+  technical information); every other value is unchanged. No scoring code used the column, so no score changes, but
+  `gt_hash` is now `b124f6b9c679189478eb9592e0fb1f7c3556c1bbc755a74405861a0530268ca6` (was `b205c475…`): `spec.json`
+  and `reproduce/expected` carry the new value. The synthetic test release drops the column too; its golden outputs
+  changed in `gt_hash` only.
+- The dataset folder includes the 25,000 ECG pages (`pages/<record path>.png`), the pages that the published image
+  models read; `run` uses them by default and `render` is needed only for other pages.
 
 ### Baselines
 - Gemini 4 Neon (`gemini_4_neon`, Google Gemini API) added as the twelfth generative baseline: its judge and lexical

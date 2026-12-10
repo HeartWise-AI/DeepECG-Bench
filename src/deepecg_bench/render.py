@@ -1,15 +1,16 @@
-"""Draw ECG page images from the released waveforms, for models that read images.
+"""Draw ECG page images from WFDB records, with the renderer of the benchmark's pages.
 
 The drawing code is ``render_page.py``: HeartWise-AI/DeepECG_Docker ``utils/ecg_page_renderer.py`` @3f80e74, unchanged
 (SHA-256 df73a3a681d6e0e9abfd85bdf98ae87d3f2b31d43b7d4d6b99d481d8ea45bcfe), the renderer of the DeepECG-PNG training
 pages. It needs ``pip install deepecg-bench[render]`` (matplotlib, Pillow).
 
 The published image-model results used pages drawn with this code from the original recordings (drawn again from
-them, the pages are pixel-identical). The released waveforms are those recordings times one amplitude factor per ECG
-(0.95 to 1.07 in a check of 20 ECGs), rounded to 1 uV, with small local differences (at most 7 uV in that check).
-Pages drawn here from the released waveforms therefore show the same traces at a slightly different height and are not
-pixel-identical with the pages behind the published results; each image runner's README states how much this changes
-its results.
+them, the pages are pixel-identical); these pages are part of the dataset folder (``pages/<record path>.png``), and
+``run`` reads them. Use ``render`` to draw pages for other ECGs, or from the released waveforms. The released
+waveforms are those recordings times one amplitude factor per ECG (0.95 to 1.07 in a check of 20 ECGs), rounded to
+1 uV, with small local differences (at most 7 uV in that check). Pages drawn here from the released waveforms
+therefore show the same traces at a slightly different height and are not pixel-identical with the pages behind the
+published results; each image runner's README states how much this changes its results.
 
     deepecg-bench render --data /path/to/deepecg-bench --out /path/to/deepecg-bench/pages [--workers 8]
 """

@@ -1,6 +1,6 @@
 """Synthetic DeepECG-Bench release for tests and public CI.
 
-Same files, column names, column order and value formats as the restricted-access release, but every value is random: no
+Same files, column names, column order and value formats as the credentialed release, but every value is random: no
 patient data. The question-answer pairs are written by the real generator (``deepecg_bench.qagen``), so every answer
 format matches the released ones. The files are built once by ``tools/make_test_data.py`` and committed; tests read
 the committed files, so they do not depend on random-number streams of a given numpy version.
@@ -96,11 +96,12 @@ def build(out: Path, vocabulary: Path, n_ecgs: int = 300, n_patients: int = 150,
             "RestingECG_PatientDemographics_PatientAge": rng.integers(18, 91, n_ecgs),
             "gender": rng.choice(["F", "M"], n_ecgs),
             "acquisition_year": rng.integers(2009, 2024, n_ecgs),
-            "RestingECG_TestDemographics_AcquisitionDevice": rng.choice(DEVICES, n_ecgs),
+            "_device": rng.choice(DEVICES, n_ecgs),  # drawn and dropped: keeps the random stream of the committed files
             "ecg_type": ecg_type,
             "rr_interval": rng.integers(400, 1500, n_ecgs),
         }
     )
+    meta = meta.drop(columns="_device")  # the release has no device column (release protocol ICM 2026-3686)
     ranges = {
         "VentricularRate": (40, 140),
         "PRInterval": (110, 240),

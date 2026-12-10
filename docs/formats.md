@@ -23,7 +23,7 @@ One row per ECG and head. Heads:
 | `afib_2y`, `afib_5y` | incident atrial fibrillation within 2 / 5 years | every ECG |
 
 The scorer uses only the labelled ECGs of each task, but submissions should cover every ECG: which ECGs have a label
-is part of the restricted-access data.
+is part of the credentialed data.
 
 ## answers (question answering)
 
@@ -48,4 +48,4 @@ name; `path`: the record path in the PhysioNet folder); their questions are the 
   intended question set, empty answers.
 
 Without `--release`, coverage is checked against SHA-256 hashes of the identifier sets in the packaged `spec.json`, so
-no restricted-access data is needed.
+no credentialed data is needed.

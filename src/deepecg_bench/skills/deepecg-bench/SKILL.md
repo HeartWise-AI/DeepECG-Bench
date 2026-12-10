@@ -2,7 +2,7 @@
 name: deepecg-bench
 description: Evaluate an ECG model on DeepECG-Bench (25,000 12-lead ECGs, 77 diagnostic classes, clinical endpoints, 125,100 question-answer pairs) without exposing the restricted-access data. Use it when the user asks to benchmark, evaluate, test, score or submit an ECG classifier, ECG foundation model, ECG-language model or multimodal LLM on DeepECG-Bench, or to write a DeepECG-Bench wrapper for a model.
 license: MIT
-compatibility: Python 3.10 or newer; pip install deepecg-bench[run]; the dataset needs PhysioNet restricted access (a signed data use agreement held by the user).
+compatibility: Python 3.10 or newer; pip install deepecg-bench[run]; the dataset needs PhysioNet credentialed access (CITI training and a signed data use agreement, held by the user).
 metadata:
   repository: https://github.com/HeartWise-AI/DeepECG-Bench
   skill-version: "1"
@@ -52,9 +52,7 @@ info, `detail`) and `next` (the commands to run next). The exit code is 1 when a
    submission format and the time. Read `examples` (synthetic answers) to check the post-processing; read `timing` for
    the estimated length of the real run. Fix the wrapper and repeat; see references/troubleshooting.md.
 5. **Check the dataset.** `deepecg-bench doctor --data DATA --json` must report the released ECG and question sets and
-   comparable ground truth. Image models need the pages first:
-   `deepecg-bench render --data DATA --out DATA/pages --workers 8` (about 2 hours for 25,000 pages with 8 workers;
-   add `--set generative_1k` to draw only the 1,000 pages of the generative set).
+   comparable ground truth, and 25,000 pages (the page images that image models read, in `DATA/pages/`).
 6. **Real run** (long: start it in the background, it can be resumed; with several GPUs, one process per GPU with
    `--shard k/n`):
    ```

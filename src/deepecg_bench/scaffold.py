@@ -101,7 +101,7 @@ from deepecg_bench.models import Answer
 
 class {cls}:
     name = "{name}"
-    # image: ECGRecord.image is the path of the ECG page (PNG); draw the pages first with `deepecg-bench render`.
+    # image: ECGRecord.image is the path of the ECG page (PNG), from the dataset folder's pages/.
     # Use Needs(signal=True) for the waveform: (12, 2500) float32 in mV at 250 Hz.
     needs = Needs(image=True)
     batch_size = 1

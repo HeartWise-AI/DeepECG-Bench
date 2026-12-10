@@ -11,6 +11,14 @@ ground-truth files) and `tasks_hash` (`tasks.yaml`); a change to either is liste
 - `tasks_hash` is now the SHA-256 of the parsed task content (comments and layout do not change it):
   `75566d5ea517060d77d2626ab5593274ec0a1b601a261f0f533f0497eb06a06d`.
 
+### Coding agents
+- New commands for people and coding agents: `doctor` (installation and dataset checks), `new-model` (wrapper
+  template), `heads` (prediction heads), `dry-run` (a wrapper on 12 synthetic ECGs, no restricted data), `card`
+  (leaderboard folder, aggregates only) and `skill install` / `skill path`. `validate`, `run`, `collect` and `evaluate`
+  take `--json`; their default output is unchanged.
+- The agent skill `deepecg-bench` (Agent Skills format) is part of the package, with its data rules; `AGENTS.md` and
+  `CLAUDE.md` point agents to it.
+
 ### Data access
 - The dataset is distributed by PhysioNet under restricted access with the PhysioNet Restricted Health Data
   License 1.5.0 (registered users who sign the data use agreement); the documentation no longer says credentialed access.

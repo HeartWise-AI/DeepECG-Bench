@@ -25,6 +25,36 @@ from the WFDB records with the DeepECG-PNG page renderer (about 2 s per page per
 Python 3.10 or newer. The published results were scored with numpy 1.26.4, pandas 2.3.3 and scikit-learn 1.7.2; every
 result records the versions it was scored with.
 
+## Evaluate a model with an AI coding agent
+
+Ask your coding agent (Claude Code, Codex, GitHub Copilot, Gemini CLI, Cursor, ...): *"Evaluate my model in ./my_model
+on DeepECG-Bench (https://github.com/HeartWise-AI/DeepECG-Bench)"*. In this repository the agent reads
+[AGENTS.md](AGENTS.md); in your own project, install the skill first:
+
+```bash
+pip install "deepecg-bench[run] @ git+https://github.com/HeartWise-AI/DeepECG-Bench"
+deepecg-bench skill install --agent claude   # .claude/skills; copilot: .github/skills; gemini: .gemini/skills;
+                                             # agents: .agents/skills (Copilot, Gemini CLI); --user: all projects;
+                                             # --to DIR: any other agent's skill folder
+```
+
+The skill ([src/deepecg_bench/skills/deepecg-bench](src/deepecg_bench/skills/deepecg-bench/SKILL.md), Agent Skills
+format) takes the agent through these commands, each with `--json` output for agents:
+
+| Command | What it does |
+|---|---|
+| `deepecg-bench doctor [--data DIR]` | checks the installation and the dataset folder (released ECG and question sets, ground truth), says what to do next |
+| `deepecg-bench new-model --kind classifier\|generator --name NAME` | writes `NAME.py`, a wrapper with TODOs where the model's code goes |
+| `deepecg-bench heads` | lists the prediction heads a classifier can submit |
+| `deepecg-bench dry-run --model NAME:Class` | runs the wrapper on 12 synthetic ECGs (no restricted data): loading, outputs, heads or readable answers, submission format, time per item and an estimate for the full run |
+| `deepecg-bench card --results DIR --out DIR` | writes a leaderboard folder with aggregates only and a `model.yaml` to complete |
+
+The person who signed the PhysioNet agreement keeps control of the data. The skill tells the agent:
+- never to read the data files or per-item outputs into its context (the commands print aggregates only);
+- to ask before any online service (a model API or `judge fill`) receives benchmark data;
+- never to train or tune on the benchmark;
+- to share aggregates only.
+
 ## Quick start
 
 ```bash

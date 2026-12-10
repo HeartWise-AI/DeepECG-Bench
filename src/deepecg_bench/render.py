@@ -56,4 +56,4 @@ def render_dataset(data: str | Path, out: str | Path, ecg_ids: Sequence[str] | N
     if workers <= 1:
         return len([_render_one(j) for j in jobs])
     with ProcessPoolExecutor(workers) as pool:
-        return len(list(pool.map(_render_one, jobs, chunksize=64)))
+        return len(list(pool.map(_render_one, jobs, chunksize=max(1, min(64, len(jobs) // workers)))))

@@ -51,7 +51,11 @@ version = { attr = "deepecg_bench.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-"deepecg_bench" = ["*.yaml", "*.json"]
+"deepecg_bench" = [
+    "*.yaml", "*.json",
+    "dryrun_data/*.csv", "dryrun_data/*.json",                 # synthetic tables of `dry-run` (no patient data)
+    "skills/deepecg-bench/*.md", "skills/deepecg-bench/references/*.md",  # the agent skill
+]
 "deepecg_bench.judge.vendor" = ["ontology/*.json", "schemas/*.json"]
 
 # ----------------------------------------------------------------------------------------------------------------------

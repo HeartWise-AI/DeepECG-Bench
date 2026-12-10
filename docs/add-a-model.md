@@ -3,6 +3,13 @@
 A model is a Python class with a few attributes and one method. No base class and no registration are needed: you
 pass `--model package.module:Class` to `deepecg-bench run`, so your model can live in your own package and environment.
 
+Start from a template and check it on synthetic data before the real run (no restricted data needed):
+
+```bash
+deepecg-bench new-model --kind classifier --name my_model   # writes my_model.py with TODOs
+deepecg-bench dry-run --model my_model:MyModel              # 12 synthetic ECGs: outputs, heads, format, time
+```
+
 ## Classifier (per-ECG scores)
 
 ```python

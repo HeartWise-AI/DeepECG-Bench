@@ -259,6 +259,7 @@ def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[t
     loose: set[str] = set()
     carried: tuple[str, str | None] | None = None
     section: tuple[str, str | None] | None = None
+    carried_is_section = False
     for line in t.split("\n"):
         bullet = bool(re.match(r"\s*(?:-|\d+[.)])\s", line))
         header = (
@@ -267,11 +268,16 @@ def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[t
             or (not bullet and 0 < len(line.strip()) <= 60)
         )
         context = section if bullet else carried
+        from_heading = bullet or carried_is_section  # a heading's polarity outranks an ECG named under it
         first: tuple[str, str | None] | None = None
-        for raw in _CLAUSES.split(line):
+        pieces = re.split(f"({_CLAUSES.pattern})", line)
+        negated_list = False  # "No Q waves, ST deviation or T-wave inversion": the list after the comma is negated too
+        for raw, sep in zip(pieces[::2], [*pieces[1::2], ""], strict=True):
             clause = raw.strip(" -:#>")
             if not clause:
                 continue
+            continued = negated_list and bool(re.search(r"\b(?:or|nor)\b", clause))
+            negated_list = False
             if _RESET.match(clause):
                 context = None
             polarity = [(m.start(), m.end(), "resolved") for m in _RESOLVED.finditer(clause)]
@@ -292,7 +298,8 @@ def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[t
             role += [(m.start(), m.end(), "recent") for m in _RECENT.finditer(clause)]
             role += [(m.start(), m.end(), roles.get(int(m.group(1)))) for m in _IMAGE_REF.finditer(clause)]
             role += [(m.start(), m.end(), _day_role(int(m.group(1)), pool)) for m in _DAY.finditer(clause)]
-            negated = bool(_NEGATED.match(clause)) and not any(v == "resolved" for _, _, v in polarity)
+            negated = continued or (bool(_NEGATED.match(clause)) and not any(v == "resolved" for _, _, v in polarity))
+            negated_list = negated and sep.startswith(",")
             if negated:  # "No significant change." sets an unchanged context and states no finding
                 if any(v == "same" for _, _, v in polarity):
                     context = ("pol", "same")
@@ -308,6 +315,8 @@ def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[t
                     if pol is not None:
                         value, before = pol
                         mark = ("pol", ("new" if before else "resolved") if value == "transition" else value)
+                    elif from_heading and context is not None and context[0] == "pol":
+                        mark = context
                     elif rol is not None:
                         mark = ("role", rol[0])
                     if mark is None:
@@ -319,6 +328,8 @@ def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[t
                     else:
                         placed.setdefault(code, set()).add(mark[1])
             steady = sorted((ms, v) for ms, _, v in polarity if v != "transition")
+            if steady or role or polarity:
+                from_heading = False
             if steady:
                 context = ("pol", steady[-1][1])
                 first = first or ("pol", steady[0][1])
@@ -332,9 +343,9 @@ def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[t
                 context = None
         if header:
             section = first if first is not None else (None if _RESET.match(line.strip(" -#>")) else section)
-            carried = section
+            carried, carried_is_section = section, True
         else:
-            carried = context
+            carried, carried_is_section = context, False
     pairs = {(p, c) for c, ps in explicit.items() for p in ps if p != "same"}
     for c, where in placed.items():
         if c not in explicit and len(where) == 1:

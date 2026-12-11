@@ -256,6 +256,7 @@ def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[t
     explicit: dict[str, set[str]] = {}
     placed: dict[str, set[str]] = {}
     unplaced: set[str] = set()
+    on_image: dict[str, set[str]] = {}  # findings named on each unplaced image
     loose: set[str] = set()
     carried: tuple[str, str | None] | None = None
     section: tuple[str, str | None] | None = None
@@ -296,7 +297,10 @@ def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[t
                 forward |= {m.start(1), m.start(2)}
             role: list[tuple[int, int, str | None]] = [(m.start(), m.end(), "prior") for m in _PRIOR.finditer(clause)]
             role += [(m.start(), m.end(), "recent") for m in _RECENT.finditer(clause)]
-            role += [(m.start(), m.end(), roles.get(int(m.group(1)))) for m in _IMAGE_REF.finditer(clause)]
+            role += [
+                (m.start(), m.end(), roles.get(int(m.group(1))) or f"image:{m.group(1)}")
+                for m in _IMAGE_REF.finditer(clause)
+            ]
             role += [(m.start(), m.end(), _day_role(int(m.group(1)), pool)) for m in _DAY.finditer(clause)]
             negated = continued or (bool(_NEGATED.match(clause)) and not any(v == "resolved" for _, _, v in polarity))
             negated_list = negated and sep.startswith(",")
@@ -323,8 +327,10 @@ def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[t
                         loose.add(code)
                     elif mark[0] == "pol":
                         explicit.setdefault(code, set()).add(str(mark[1]))
-                    elif mark[1] is None:
+                    elif mark[1] is None or str(mark[1]).startswith("image:"):
                         unplaced.add(code)
+                        if mark[1] is not None:
+                            on_image.setdefault(str(mark[1]), set()).add(code)
                     else:
                         placed.setdefault(code, set()).add(mark[1])
             steady = sorted((ms, v) for ms, _, v in polarity if v != "transition")
@@ -346,6 +352,9 @@ def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[t
             carried, carried_is_section = section, True
         else:
             carried, carried_is_section = context, False
+    if len(on_image) >= 2:  # named on every unplaced image: the same on both ECGs, whichever is the more recent
+        for c in set.intersection(*on_image.values()) - placed.keys():
+            explicit.setdefault(c, set()).add("same")
     pairs = {(p, c) for c, ps in explicit.items() for p in ps if p != "same"}
     for c, where in placed.items():
         if c not in explicit and len(where) == 1:
@@ -390,22 +399,6 @@ def acute_answer(text: str) -> bool | None:
     return None
 
 
-def _order_in(region: str, n: int) -> list[int] | None:
-    chain = _ARROW_CHAIN.search(region)
-    mention = _IMAGE_MENTION.search(region)
-    if chain and (mention is None or chain.start() < mention.end()):
-        digits = [int(chain.group(1)), *map(int, re.findall(r"[1-4]", chain.group(2)))]
-    else:
-        digits = [int(d) for d in _IMAGE_MENTION.findall(region)]
-    seen: list[int] = []
-    for d in digits:
-        if d not in seen:
-            seen.append(d)
-        if len(seen) == n:
-            break
-    return seen if sorted(seen) == list(range(1, n + 1)) else None
-
-
 def _order_candidates(t: str, n: int) -> list[tuple[int, list[int]]]:
     """(start, order) of every list of the n images in the text: numbered lists ("1. Image 3 ... 2. Image 1"), tight
     chains ("Image 3 (day 0) → Image 1", "Image 2, Image 1") and bare chains ("1 → 3 → 2")."""
@@ -443,11 +436,27 @@ def _order_candidates(t: str, n: int) -> list[tuple[int, list[int]]]:
     return found
 
 
+def _order_by_days(t: str, n: int) -> list[int] | None:
+    """The order implied when the answer gives each of the n images its own day ("ECG 1 (day 19) ...")."""
+    days: dict[int, set[int]] = {}
+    for pattern in (_BIND_AFTER, _BIND_BEFORE):
+        for m in pattern.finditer(t):
+            if m.group("day") is not None and int(m.group("img")) <= n:
+                days.setdefault(int(m.group("img")), set()).add(int(m.group("day")))
+    if sorted(days) != list(range(1, n + 1)) or any(len(v) != 1 for v in days.values()):
+        return None
+    day = {k: next(iter(v)) for k, v in days.items()}
+    if len(set(day.values())) != n:
+        return None
+    return sorted(day, key=lambda k: day[k])
+
+
 def order_answer(text: str, n: int) -> list[int] | None:
     """The order of images 1..n given in the answer, or None. Among the lists of all n images in the answer (numbered
     lists, chains joined by arrows, commas or "then", bare chains "1 → 3 → 2"), the one that follows an order keyword
-    ("order", "chronological", ...) most closely; else the first list; else the first n distinct images named after
-    the first order keyword (or from the start of the answer)."""
+    ("order", "chronological", ...) most closely, else the first list; without a list, the order of the days the
+    answer gives each image ("ECG 1 (day 19)"). Images described one after another ("Image 1: ... Image 2: ...") give
+    no order."""
     t = normalize(text).replace("*", "")
     t = re.sub(r"\$?\\(?:rightarrow|to|longrightarrow)\$?", "→", t)
     candidates = _order_candidates(t, n)
@@ -459,9 +468,7 @@ def order_answer(text: str, n: int) -> list[int] | None:
             if any(k <= start for k in keys)
         ]
         return min(near)[2] if near else min(candidates)[1]
-    key = _ORDER_KEY.search(t)
-    found = _order_in(t[key.start() : key.start() + 600], n) if key else None
-    return found or _order_in(t[:600], n)
+    return _order_by_days(t, n)
 
 
 def concordance(pred: list[int], ref: list[int]) -> float:

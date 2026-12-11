@@ -178,6 +178,8 @@ def test_change_answers_keep_their_polarity(text, pairs):
         ("Day 27 (Image 2) vs Day 0 (Image 1). Image 2: right bundle branch block.", None, {("new", "RBBB")}, 0),
         # nothing places the images: no pair, counted
         ("Image 2 shows atrial fibrillation. Image 1 shows right bundle branch block.", None, set(), 2),
+        # the same findings on both unplaced images: no change, nothing unplaced
+        ("ECG 1: atrial fibrillation; LBBB. ECG 2: atrial fibrillation; LBBB.", None, set(), 0),
         # persisting findings and states of one ECG are no change
         ("Atrial fibrillation persists. New right bundle branch block.", None, {("new", "RBBB")}, 0),
         ("Unchanged: left axis deviation. Resolved: atrial fibrillation.", None, {("resolved", "AFIB")}, 0),
@@ -271,6 +273,11 @@ def test_ischemia_and_order_parsers():
         2,
         1,
     ]
+    # images described one after another give no order; days given per image do
+    assert S.order_answer("ECG 1: sinus rhythm. ECG 2: LBBB. ECG 3: sinus rhythm.", 3) is None
+    assert S.order_answer(
+        "ECG 1 (day 19) shows sinus rhythm. ECG 2 (day 22) shows LAFB. ECG 3 (day 0) is normal.", 3
+    ) == [3, 1, 2]
     # signal models name their inputs "ECG k" or "Recording k"
     assert S.order_answer("Chronological order: ECG 3, ECG 1, ECG 2.", 3) == [3, 1, 2]
     assert S.order_answer("The order is Recording 2 then Recording 1.", 2) == [2, 1]

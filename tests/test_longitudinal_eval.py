@@ -1,0 +1,202 @@
+"""Longitudinal evaluation: several-ECG questions in the run loop, stamped images, scoring (synthetic data only)."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from typing import Any, ClassVar
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from deepecg_bench import longitudinal_score as S
+from deepecg_bench.cli import main
+from deepecg_bench.inputs import QUESTION_COLUMNS, ECGRecord, Needs, Question, WFDBSource
+from deepecg_bench.models import Answer, load_model
+from deepecg_bench.qagen import longitudinal as L
+from deepecg_bench.run import RunStore, run_generator
+from test_longitudinal import table  # noqa: F401  (pytest fixture of synthetic patients)
+
+
+class FakeMulti:
+    """Answers with what it received: the number of records, their ids and the image file names."""
+
+    name = "fake_multi"
+    needs = Needs(signal=True)
+    batch_size = 2
+    card: ClassVar[dict[str, Any]] = {"data_handling": "local"}
+
+    def answer_multi(self, batch: Sequence[tuple[Question, Sequence[ECGRecord]]]) -> list[Answer]:
+        out = []
+        for q, records in batch:
+            assert [r.ecg_id for r in records] == list(q.ecg_ids)
+            assert all(r.signal is not None and r.signal.shape == (12, 2500) for r in records)
+            names = [p.name for p in q.images]
+            out.append(Answer(text=f"{len(records)} ECGs: {','.join(q.ecg_ids)} | {','.join(names)}"))
+        return out
+
+
+@pytest.fixture
+def longitudinal_questions(dataset, tmp_path):
+    """Two questions about ECGs of the small WFDB folder, with columns a model must never see."""
+    ids = pd.read_csv(dataset / "record_list.csv", dtype=str).ecg_id.tolist()
+    rows = [
+        {
+            "qa_id": "LQ_a",
+            "ecg_ids": json.dumps(ids[:2]),
+            "prompt": "What changed?",
+            "images": json.dumps(["k1/image_1.png", "k1/image_2.png"]),
+            "true_days": json.dumps([0, 30]),
+            "reference": "{}",
+            "generated_answer": "secret",
+            "patient_id": "P1",
+        },
+        {
+            "qa_id": "LQ_b",
+            "ecg_ids": json.dumps(ids[2:5]),
+            "prompt": "Order?",
+            "images": json.dumps(["k2/side_by_side.png"]),
+            "true_days": json.dumps([0, 1, 2]),
+            "reference": "{}",
+            "generated_answer": "secret",
+            "patient_id": "P2",
+        },
+    ]
+    path = tmp_path / "questions.parquet"
+    pd.DataFrame(rows).to_parquet(path, index=False)
+    return path, ids
+
+
+def test_source_reads_only_the_allowed_columns(dataset, longitudinal_questions, tmp_path):
+    path, ids = longitudinal_questions
+    source = WFDBSource(dataset, questions=path, images=tmp_path / "img")
+    qs = {q.qa_id: q for q in source.questions()}
+    assert set(source._qa.columns) <= set(QUESTION_COLUMNS)
+    assert qs["LQ_a"].ecg_ids == tuple(ids[:2]) and qs["LQ_a"].ecg_id == ids[0]
+    assert [p.name for p in qs["LQ_a"].images] == ["image_1.png", "image_2.png"]
+    assert qs["LQ_b"].images[0] == tmp_path / "img" / "k2" / "side_by_side.png"
+    assert not hasattr(qs["LQ_a"], "true_days")
+    plain = WFDBSource(dataset).questions()
+    assert all(q.ecg_ids == () and q.images == () for q in plain)  # one-ECG questions are unchanged
+
+
+def test_run_loop_gives_each_question_its_records(dataset, longitudinal_questions, tmp_path):
+    path, ids = longitudinal_questions
+    model = FakeMulti()
+    source = WFDBSource(dataset, questions=path, images=tmp_path / "img")
+    assert run_generator(model, source, tmp_path / "run") == 2
+    answers = RunStore(tmp_path / "run", "qa_id").collect(["LQ_a", "LQ_b"]).set_index("qa_id").answer_text
+    assert answers["LQ_a"] == f"2 ECGs: {ids[0]},{ids[1]} | image_1.png,image_2.png"
+    assert answers["LQ_b"].startswith("3 ECGs") and answers["LQ_b"].endswith("side_by_side.png")
+    one_ecg = load_model("fake_models:FakeGenerator")
+    with pytest.raises(TypeError, match="several ECGs"):
+        run_generator(one_ecg, source, tmp_path / "run2")
+
+
+def test_images_have_the_stamp_only_under_a_and_d(dataset, tmp_path):
+    image = pytest.importorskip("PIL.Image")
+    from deepecg_bench.longitudinal_pages import GAP, HEADER, write_images
+
+    data = tmp_path / "data"
+    data.mkdir()
+    records = pd.read_csv(dataset / "record_list.csv", dtype=str)
+    records.to_csv(data / "record_list.csv", index=False)
+    rng = np.random.default_rng(0)
+    for p in records.path:
+        (data / "pages" / p).parent.mkdir(parents=True, exist_ok=True)
+        image.fromarray(rng.integers(0, 255, (625, 1250, 4), dtype=np.uint8)).save(data / "pages" / f"{p}.png")
+    ids = json.dumps(records.ecg_id.tolist()[:2])
+    q = pd.DataFrame(
+        [
+            {
+                "qa_id": "x_A",
+                "ecg_ids": ids,
+                "prompt": "p",
+                "layout": "separate",
+                "image_headers": json.dumps(["Day 0", "Day 30"]),
+            },
+            {"qa_id": "x_B", "ecg_ids": ids, "prompt": "p", "layout": "separate", "image_headers": "[]"},
+            {"qa_id": "x_C", "ecg_ids": ids, "prompt": "p", "layout": "separate", "image_headers": "[]"},
+            {"qa_id": "x_S", "ecg_ids": ids, "prompt": "p", "layout": "side_by_side", "image_headers": "[]"},
+        ]
+    )
+    run = write_images(q, data, tmp_path / "img").set_index("qa_id")
+    assert list(run.reset_index().columns) == list(QUESTION_COLUMNS)
+    paths = {k: [tmp_path / "img" / p for p in json.loads(v)] for k, v in run["images"].items()}
+    assert paths["x_B"] == paths["x_C"]  # B and C share their images
+    a, c = (np.asarray(image.open(p[0])) for p in (paths["x_A"], paths["x_C"]))
+    assert a.shape == c.shape == (625 + HEADER, 1250, 3)
+    assert (a[HEADER:] == c[HEADER:]).all()  # the same page below the header
+    assert (a[:HEADER, 700:] != c[:HEADER, 700:]).any() and (c[:HEADER, 700:] == 255).all()  # the day only under A
+    assert image.open(paths["x_S"][0]).size == (2 * 1250 + GAP, 625 + HEADER)
+
+
+@pytest.mark.parametrize(
+    ("text", "pairs"),
+    [
+        ("New: Left bundle branch block. Resolved: Atrial fibrillation.", {("new", "LBBB"), ("resolved", "AFIB")}),
+        (
+            "Atrial fibrillation is no longer present; there is a new left bundle branch block.",
+            {("new", "LBBB"), ("resolved", "AFIB")},
+        ),
+        ("New: Left bundle branch block; atrial fibrillation.", {("new", "LBBB"), ("new", "AFIB")}),
+        ("No significant change.", set()),
+        ("No new findings.", set()),
+        ("QRS duration increased from 90 to 150 ms.", {("interval", "QRS duration|up")}),
+    ],
+)
+def test_change_answers_keep_their_polarity(text, pairs):
+    assert S.answer_pairs(text) == pairs
+
+
+def test_ischemia_and_order_parsers():
+    assert S.acute_answer("No new acute ischemia: an old pattern.") is False
+    assert S.acute_answer("Yes, new acute ischemia.") is True
+    assert S.acute_answer("The ST elevation is new and acute.") is True
+    assert S.acute_answer("This is an old pattern, already present on the prior ECG.") is False
+    assert S.order_answer("Chronological order: Image 3, Image 1, Image 2. Then ...", 3) == [3, 1, 2]
+    assert S.order_answer("The order is images 2, 1.", 2) == [2, 1]
+    assert S.order_answer("Image 1 comes first.", 3) is None
+    assert S.concordance([3, 1, 2], [3, 1, 2]) == 1.0 and S.concordance([2, 1, 3], [1, 2, 3]) == pytest.approx(2 / 3)
+
+
+def test_reference_answers_score_perfectly_and_stamp_answers_flip(table):  # noqa: F811
+    qa = L.build(table)
+    items = S.score_items(qa, qa.set_index("qa_id").generated_answer)
+    change = items[items.question_type == "change"]
+    assert (change.f1 == 1.0).all() and (change.no_change_ok == 1.0).all()
+    assert (items[items.question_type == "ischemia"].score == 1.0).all()
+    assert (items[items.question_type == "sequence"].exact == 1.0).all()
+    assert items[items.condition == "D"].flip.dropna().eq(0.0).all()
+    stamped = S.score_items(qa, qa.set_index("qa_id").answer_if_stamps_followed)
+    flips = stamped[stamped.condition == "D"].flip.dropna()
+    assert len(flips) and flips.eq(1.0).all()
+    summary, diffs = S.summarise(items, "reference", replicates=20)
+    assert {"f1_micro", "exact_order", "accuracy"} <= set(summary.metric)
+    assert set(diffs.contrast) >= {"A - C", "B - C", "D - C"}
+
+
+def test_floor_and_cli(table, tmp_path):  # noqa: F811
+    qa = L.build(table)
+    path = tmp_path / "q.parquet"
+    qa.to_parquet(path, index=False)
+    floor = S.score_items(qa, S.floor_answers(qa))
+    assert (floor[floor.question_type == "sequence"].exact == 0.0).all()  # a sequence is never shown in order
+    main(
+        [
+            "longitudinal",
+            "score",
+            "--questions",
+            str(path),
+            "--floor",
+            "--name",
+            "floor",
+            "--replicates",
+            "20",
+            "--out",
+            str(tmp_path / "out"),
+        ]
+    )
+    summary = pd.read_csv(tmp_path / "out" / "longitudinal_summary.csv")
+    assert set(summary.question_type) == {"change", "ischemia", "sequence"}

@@ -19,8 +19,9 @@ Every item is written under four timestamp conditions and two image layouts:
   layouts: ``separate`` (one image per ECG) and ``side_by_side`` (one image, ECGs left to right)
 
 Days count from the patient's first ECG in the input table. Real dates are read only to compute them and are never
-written out. Under D the reference answer still follows the true order. ``answer_if_stamps_followed`` is the answer
-of a reader who trusts the stamps, so the flip rate is the share of model answers that match it.
+written out. Under D the reference answer still follows the true order. ``answer_if_stamps_followed`` (text) and
+``reference_if_stamps_followed`` (structured, as ``reference``) are the answer of a reader who trusts the stamps, so the
+flip rate is the share of model answers that match it.
 
 Input: one row per ECG with ``ecg_id``, ``patient_id``, ``acquired_at`` (datetime), the 77 label columns, the MUSE
 interval columns and ``acs_condition_is_acute``, plus an optional boolean ``in_benchmark``. Rows with
@@ -344,9 +345,9 @@ def rows(items: Sequence[Item], seed: int = SEED) -> Iterator[dict[str, Any]]:
             days = _stamped_days(item, condition)
             if condition == "D" and days is not None:
                 by_stamp = sorted(range(len(days)), key=lambda i: (days[i], i))
-                _, stamp_answer = item.reference([item.shown[i] for i in by_stamp])
+                stamp_ref, stamp_answer = item.reference([item.shown[i] for i in by_stamp])
             else:
-                stamp_answer = answer
+                stamp_ref, stamp_answer = ref, answer
             for layout in LAYOUTS:
                 yield {
                     "qa_id": f"LQ_{item.kind}_{key}_{condition}_{layout}",
@@ -361,6 +362,7 @@ def rows(items: Sequence[Item], seed: int = SEED) -> Iterator[dict[str, Any]]:
                     "generated_answer": answer,
                     "reference": json.dumps(ref),
                     "answer_if_stamps_followed": stamp_answer,
+                    "reference_if_stamps_followed": json.dumps(stamp_ref),
                     "uses_pool_ecg": not all(bool(r["in_benchmark"]) for r in shown_rows),
                 }
 

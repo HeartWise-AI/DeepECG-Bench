@@ -137,6 +137,9 @@ def test_condition_d_contradicts_the_true_order(table: pd.DataFrame) -> None:
     assert p1.loc["D", "answer_if_stamps_followed"].startswith("New: Atrial fibrillation")
     assert p1.loc["D", "generated_answer"] == p1.loc["A", "generated_answer"]
     assert (p1.loc[["A", "B", "C"], "answer_if_stamps_followed"] == p1.loc[["A", "B", "C"], "generated_answer"]).all()
+    stamp_ref = json.loads(p1.loc["D", "reference_if_stamps_followed"])
+    assert stamp_ref["new"] == ["Atrial fibrillation"] and "Left bundle branch block" in stamp_ref["resolved"]
+    assert (p1.loc[["A", "B", "C"], "reference_if_stamps_followed"] == p1.loc[["A", "B", "C"], "reference"]).all()
 
 
 def test_build_is_deterministic(table: pd.DataFrame) -> None:

@@ -271,6 +271,13 @@ def test_ischemia_and_order_parsers():
         2,
         1,
     ]
+    # signal models name their inputs "ECG k" or "Recording k"
+    assert S.order_answer("Chronological order: ECG 3, ECG 1, ECG 2.", 3) == [3, 1, 2]
+    assert S.order_answer("The order is Recording 2 then Recording 1.", 2) == [2, 1]
+    assert S.answer_pairs("Recording 1 (earlier): atrial fibrillation. Recording 2 (later): sinus rhythm.") == {
+        ("resolved", "AFIB"),
+        ("new", "SINUS"),
+    }
     assert S.acute_answer("The ST depression is new on the later ECG; it was not present on Day 0.") is True
     assert S.acute_answer("The pattern is present on both ECGs.") is False
     assert S.concordance([3, 1, 2], [3, 1, 2]) == 1.0 and S.concordance([2, 1, 3], [1, 2, 3]) == pytest.approx(2 / 3)

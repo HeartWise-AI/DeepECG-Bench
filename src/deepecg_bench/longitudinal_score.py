@@ -114,18 +114,18 @@ _RECENT_WORDS = (
 )
 _PRIOR = re.compile(rf"\b(?:{_PRIOR_WORDS}|previously)\b")
 _RECENT = re.compile(rf"\b(?:{_RECENT_WORDS}|now)\b")
-_IMAGE_REF = re.compile(r"\b(?:images?|ecg|tracing)\s*#?\s*([1-4])\b")
+_IMAGE_REF = re.compile(r"\b(?:images?|ecgs?|tracings?|recordings?)\s*#?\s*([1-4])\b")
 _DAY = re.compile(r"\bday\s*(\d+)\b")
 _ROLE_OR_DAY = rf"(?:(?P<role>{_PRIOR_WORDS}|{_RECENT_WORDS})|day\s*(?P<day>\d+))"
 #: "Image 1 (earlier)", "Image 2 (day 3026)", "Image 1 is the earlier", "Image 2: most recent"
 _BIND_AFTER = re.compile(
-    r"\b(?:image|ecg|tracing)\s*#?\s*(?P<img>[1-4])\b\s*[(:,\-\u2013\u2014]?\s*"
+    r"\b(?:image|ecg|tracing|recording)\s*#?\s*(?P<img>[1-4])\b\s*[(:,\-\u2013\u2014]?\s*"
     r"(?:(?:is|was|likely|probably|most likely|appears to be|the|=)\s+)*" + _ROLE_OR_DAY
 )
 #: "Day 27 (Image 1)", "the later ECG (Image 2)", "the most recent ECG is Image 1"
 _BIND_BEFORE = re.compile(
     _ROLE_OR_DAY + r"(?:\s+(?:ecg|tracing|one|study|image))?\s*(?:\(|is\s+|=\s*|:\s*)\s*"
-    r"(?:image|ecg|tracing)\s*#?\s*(?P<img>[1-4])\b"
+    r"(?:image|ecg|tracing|recording)\s*#?\s*(?P<img>[1-4])\b"
 )
 _CLAUSES = re.compile(r"[.;\n]|,(?!\s*\d)")
 _NEGATED = re.compile(
@@ -147,9 +147,9 @@ _OLD = re.compile(
 _ACUTE = re.compile(r"\b(?:acute|new|newly|stemi|occlusion|evolving|develop(?:ed|ing)|(?:has |have )?appeared)\b")
 _ORDER_KEY = re.compile(r"order|chronolog|sequence|earliest")
 _ARROW_CHAIN = re.compile(r"(?<![\w.])([1-4])((?:\s*(?:→|->|⟶|=>|>|,|and|then)\s*[1-4](?!\w|\.\d))+)")
-_IMAGE_MENTION = re.compile(r"\bimages?\s*#?\s*([1-4])\b")
-_CHAIN_MENTION = re.compile(r"\b(?:images?|ecg|tracing)\"?\s*[:#]?\s*([1-4])\b")
-_LIST_ITEM = re.compile(r"(?:^|\n|\s)(\d)[.)]\s+(?:image|ecg|tracing)\s*#?\s*([1-4])\b")
+_IMAGE_MENTION = re.compile(r"\b(?:images?|ecgs?|recordings?)\s*#?\s*([1-4])\b")
+_CHAIN_MENTION = re.compile(r"\b(?:images?|ecgs?|tracings?|recordings?)\"?\s*[:#]?\s*([1-4])\b")
+_LIST_ITEM = re.compile(r"(?:^|\n|\s)(\d)[.)]\s+(?:image|ecg|tracing|recording)\s*#?\s*([1-4])\b")
 #: what may stand between two images of a chain: day notes, quotes and braces, then separators only
 _GAP_NOISE = re.compile(r"\([^()]{0,60}\)|\"?day\"?\s*[:#]?\s*\d+|[{}\"]")
 _GAP = re.compile(r"[\s:,;→>\-\u2013\u2014]*(?:then|and then|and|followed by)?[\s:,;→>\-\u2013\u2014]*(?:\d[.)])?\s*")

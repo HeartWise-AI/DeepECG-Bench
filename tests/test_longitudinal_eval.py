@@ -232,6 +232,24 @@ def test_ischemia_and_order_parsers():
     assert S.order_answer("Likely order: 1 → 3 → 4 → 2. Image 1 shows ...", 4) == [1, 3, 4, 2]
     assert S.order_answer("### Chronological order\n1. **Image 2** (Day 0)\n2. **Image 1** (Day 15)", 2) == [2, 1]
     assert S.order_answer("Image 3 → Image 1 → Image 2. The first two show ... in Image 1.", 3) == [3, 1, 2]
+    # numbered lists with descriptions, a later order section after an introduction, LaTeX arrows, JSON-like items
+    gem = (
+        "The ECGs are in chronological order as follows:\n1. Image 2 (day 0): sinus rhythm with a long PR interval."
+        "\n2. Image 1 (day 9): atrial fibrillation."
+    )
+    assert S.order_answer(gem, 2) == [2, 1]
+    late = (
+        "I will analyze the images to determine their chronological order.\n1. Image 1: sinus rhythm."
+        "\n2. Image 2: LBBB.\n3. Image 3: sinus rhythm.\n### Chronological order"
+        "\n1. **Image 3** (Day 0)\n2. **Image 1** (Day 5)\n3. **Image 2** (Day 9)"
+    )
+    assert S.order_answer(late, 3) == [3, 1, 2]
+    assert S.order_answer("**Chronological Order:** Image 2 $\\rightarrow$ Image 1.", 2) == [2, 1]
+    assert S.order_answer('The order, earliest first, is: {"day": 0, "image": 2} {"day": 15, "image": 1}', 2) == [2, 1]
+    assert S.order_answer("Here is the order: 1. **ECG 2** (day 0) - sinus rhythm 2. **ECG 1** (day 4) - AF", 2) == [
+        2,
+        1,
+    ]
     assert S.acute_answer("The ST depression is new on the later ECG; it was not present on Day 0.") is True
     assert S.acute_answer("The pattern is present on both ECGs.") is False
     assert S.concordance([3, 1, 2], [3, 1, 2]) == 1.0 and S.concordance([2, 1, 3], [1, 2, 3]) == pytest.approx(2 / 3)

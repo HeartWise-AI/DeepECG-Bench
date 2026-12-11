@@ -147,6 +147,11 @@ _ACUTE = re.compile(r"\b(?:acute|new|newly|stemi|occlusion|evolving|develop(?:ed
 _ORDER_KEY = re.compile(r"order|chronolog|sequence|earliest")
 _ARROW_CHAIN = re.compile(r"(?<![\w.])([1-4])((?:\s*(?:→|->|⟶|=>|>|,|and|then)\s*[1-4](?!\w|\.\d))+)")
 _IMAGE_MENTION = re.compile(r"\bimages?\s*#?\s*([1-4])\b")
+_CHAIN_MENTION = re.compile(r"\b(?:images?|ecg|tracing)\"?\s*[:#]?\s*([1-4])\b")
+_LIST_ITEM = re.compile(r"(?:^|\n|\s)(\d)[.)]\s+(?:image|ecg|tracing)\s*#?\s*([1-4])\b")
+#: what may stand between two images of a chain: day notes, quotes and braces, then separators only
+_GAP_NOISE = re.compile(r"\([^()]{0,60}\)|\"?day\"?\s*[:#]?\s*\d+|[{}\"]")
+_GAP = re.compile(r"[\s:,;→>\-\u2013\u2014]*(?:then|and then|and|followed by)?[\s:,;→>\-\u2013\u2014]*(?:\d[.)])?\s*")
 
 
 def finding_concepts(name: str) -> set[str]:
@@ -366,11 +371,59 @@ def _order_in(region: str, n: int) -> list[int] | None:
     return seen if sorted(seen) == list(range(1, n + 1)) else None
 
 
+def _order_candidates(t: str, n: int) -> list[tuple[int, list[int]]]:
+    """(start, order) of every list of the n images in the text: numbered lists ("1. Image 3 ... 2. Image 1"), tight
+    chains ("Image 3 (day 0) → Image 1", "Image 2, Image 1") and bare chains ("1 → 3 → 2")."""
+    found: list[tuple[int, list[int]]] = []
+    items = list(_LIST_ITEM.finditer(t))
+    for i in range(len(items)):
+        if int(items[i].group(1)) != 1:
+            continue
+        run = [items[i]]
+        for nxt in items[i + 1 :]:
+            if int(nxt.group(1)) == int(run[-1].group(1)) + 1:
+                run.append(nxt)
+            if len(run) == n:
+                break
+        order = [int(m.group(2)) for m in run]
+        if len(run) == n and sorted(order) == list(range(1, n + 1)):
+            found.append((items[i].start(), order))
+    mentions = list(_CHAIN_MENTION.finditer(t))
+    for i in range(len(mentions)):
+        run = [mentions[i]]
+        for nxt in mentions[i + 1 :]:
+            gap = _GAP_NOISE.sub(" ", t[run[-1].end() : nxt.start()])
+            if not _GAP.fullmatch(gap):
+                break
+            run.append(nxt)
+            if len(run) == n:
+                break
+        order = [int(m.group(1)) for m in run]
+        if len(run) == n and sorted(order) == list(range(1, n + 1)):
+            found.append((mentions[i].start(), order))
+    for m in _ARROW_CHAIN.finditer(t):
+        order = [int(m.group(1)), *map(int, re.findall(r"[1-4]", m.group(2)))]
+        if len(order) == n and sorted(order) == list(range(1, n + 1)):
+            found.append((m.start(), order))
+    return found
+
+
 def order_answer(text: str, n: int) -> list[int] | None:
-    """The order of images 1..n given in the answer: the first n distinct images named from the first order keyword
-    ("order", "chronological", ...) on, or from the start of the answer; a bare chain ("1 → 3 → 2") counts too. None
-    when that does not name each image once."""
+    """The order of images 1..n given in the answer, or None. Among the lists of all n images in the answer (numbered
+    lists, chains joined by arrows, commas or "then", bare chains "1 → 3 → 2"), the one that follows an order keyword
+    ("order", "chronological", ...) most closely; else the first list; else the first n distinct images named after
+    the first order keyword (or from the start of the answer)."""
     t = normalize(text).replace("*", "")
+    t = re.sub(r"\$?\\(?:rightarrow|to|longrightarrow)\$?", "→", t)
+    candidates = _order_candidates(t, n)
+    keys = [m.start() for m in _ORDER_KEY.finditer(t)]
+    if candidates:
+        near = [
+            (start - max(k for k in keys if k <= start), start, order)
+            for start, order in candidates
+            if any(k <= start for k in keys)
+        ]
+        return min(near)[2] if near else min(candidates)[1]
     key = _ORDER_KEY.search(t)
     found = _order_in(t[key.start() : key.start() + 600], n) if key else None
     return found or _order_in(t[:600], n)

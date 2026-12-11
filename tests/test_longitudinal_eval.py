@@ -150,6 +150,70 @@ def test_change_answers_keep_their_polarity(text, pairs):
     assert S.answer_pairs(text) == pairs
 
 
+@pytest.mark.parametrize(
+    ("text", "days", "pairs", "unplaced"),
+    [
+        # findings described per ECG: only on the most recent = new, only on the prior = resolved, on both = no pair
+        (
+            "Prior ECG (Day 0): atrial fibrillation; left axis deviation. Most recent ECG (Day 27): right bundle branch"
+            " block; left axis deviation.",
+            [27, 0],
+            {("new", "RBBB"), ("resolved", "AFIB")},
+            0,
+        ),
+        # "Image k" placed by the days the question shows (here Image 1 is the most recent)
+        (
+            "Image 2 shows atrial fibrillation. Image 1 shows right bundle branch block.",
+            [27, 0],
+            {("new", "RBBB"), ("resolved", "AFIB")},
+            0,
+        ),
+        # ... or by the answer's own words when the question shows no days (condition C)
+        (
+            "Image 1 (earlier): atrial fibrillation. Image 2 (later): right bundle branch block.",
+            None,
+            {("new", "RBBB"), ("resolved", "AFIB")},
+            0,
+        ),
+        ("Day 27 (Image 2) vs Day 0 (Image 1). Image 2: right bundle branch block.", None, {("new", "RBBB")}, 0),
+        # nothing places the images: no pair, counted
+        ("Image 2 shows atrial fibrillation. Image 1 shows right bundle branch block.", None, set(), 2),
+        # persisting findings and states of one ECG are no change
+        ("Atrial fibrillation persists. New right bundle branch block.", None, {("new", "RBBB")}, 0),
+        ("Unchanged: left axis deviation. Resolved: atrial fibrillation.", None, {("resolved", "AFIB")}, 0),
+        ("QTc is prolonged on both ECGs.", None, set(), 0),
+        ("QTc lengthened from 440 to 520 ms.", None, {("interval", "QTc|up")}, 0),
+        # a "new" before a finding belongs to that finding, not to the one before it
+        (
+            "Image 1 shows sinus rhythm. Image 2 shows sinus rhythm with new right bundle branch block.",
+            [0, 27],
+            {("new", "RBBB")},
+            0,
+        ),
+        ("The right bundle branch block is new.", None, {("new", "RBBB")}, 0),
+        # transitions and free-text forms
+        ("Atrial fibrillation (Image 1) → sinus rhythm (Image 2).", None, {("resolved", "AFIB"), ("new", "SINUS")}, 0),
+        (
+            "Summary: a shift from sinus rhythm to AF, with new PVCs.",
+            None,
+            {("resolved", "SINUS"), ("new", "AFIB"), ("new", "PVC")},
+            0,
+        ),
+        (
+            "Resolved findings (present in Image 1, absent in Image 2):\n- T-wave inversion in V1.",
+            None,
+            {("resolved", "T_ABN")},
+            0,
+        ),
+        ("If Image 1 is the more recent ECG, the findings are reversed. No significant change.", None, set(), 0),
+        ("No intermittent QRS widening; no new ST-T changes.", None, set(), 0),
+    ],
+)
+def test_change_answers_described_per_ecg(text, days, pairs, unplaced):
+    got, n_unplaced = S._change_reading(text, days)
+    assert got == pairs and n_unplaced == unplaced
+
+
 def test_ischemia_and_order_parsers():
     assert S.acute_answer("No new acute ischemia: an old pattern.") is False
     assert S.acute_answer("Yes, new acute ischemia.") is True
@@ -158,6 +222,18 @@ def test_ischemia_and_order_parsers():
     assert S.order_answer("Chronological order: Image 3, Image 1, Image 2. Then ...", 3) == [3, 1, 2]
     assert S.order_answer("The order is images 2, 1.", 2) == [2, 1]
     assert S.order_answer("Image 1 comes first.", 3) is None
+    assert S.order_answer(
+        "# Chronology\n**Chronological order: Image 3 (day 0) → Image 1 (day 19) → Image 2 (day 22)**", 3
+    ) == [
+        3,
+        1,
+        2,
+    ]
+    assert S.order_answer("Likely order: 1 → 3 → 4 → 2. Image 1 shows ...", 4) == [1, 3, 4, 2]
+    assert S.order_answer("### Chronological order\n1. **Image 2** (Day 0)\n2. **Image 1** (Day 15)", 2) == [2, 1]
+    assert S.order_answer("Image 3 → Image 1 → Image 2. The first two show ... in Image 1.", 3) == [3, 1, 2]
+    assert S.acute_answer("The ST depression is new on the later ECG; it was not present on Day 0.") is True
+    assert S.acute_answer("The pattern is present on both ECGs.") is False
     assert S.concordance([3, 1, 2], [3, 1, 2]) == 1.0 and S.concordance([2, 1, 3], [1, 2, 3]) == pytest.approx(2 / 3)
 
 

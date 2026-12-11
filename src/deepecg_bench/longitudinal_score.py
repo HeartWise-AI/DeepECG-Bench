@@ -3,9 +3,15 @@
 Item scores
 - change: the answer's (new | resolved, finding) pairs and interval changes against the reference's, set F1 (1.0 when
   both are empty, so "No significant change" scores 1 on an item without change); no-change accuracy. A finding takes
-  the polarity of the nearest polarity word ("new", "developed", ... / "resolved", "no longer", ...), and a polarity
-  carries over to the following clauses (as in "New: A; B. Resolved: C."); a finding without any polarity counts as
-  new. Reference findings that map to no concept of :mod:`.concepts` are left out and counted.
+  the polarity of the nearest polarity word in its clause ("new", "developed" / "resolved", "no longer" / "persists",
+  "unchanged": no pair). Without one, it takes the ECG its clause names: "prior", "most recent", "Day N" (ranked among
+  the days the question shows) or "Image k" (placed by the answer's own words, "Image 1 (earlier)", "Day 27 (Image
+  1)", or an order list, else by the days the question shows); a finding only on the most recent ECG is new, only on
+  the prior ECG resolved, on both no pair. Polarity words and ECG names carry over to the following clauses (as in
+  "Resolved: A; B" or "Prior ECG (Day 0): A; B"). A finding with neither counts as new; one on an image that nothing
+  places (condition C, no order in the answer) gives no pair and is counted (``unplaced``). Interval changes need a
+  comparative word ("widened", "longer") or two values ("from 449 to 532 ms"). Reference findings that map to no
+  concept of :mod:`.concepts` are left out and counted.
 - ischemia: new acute ischemia or an old pattern, against the angiography verdict (``reference["acute"]``).
 - sequence: the order of the images in the answer: exact order, and the share of image pairs in the right order.
 - flip (condition D only): the answer agrees better with the reference of a reader who follows the (wrong) stamps
@@ -19,7 +25,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 import numpy as np
@@ -32,31 +38,115 @@ from .tasks import load_tasks
 
 #: Display names of the question generator back to the 77-class labels (qagen.longitudinal.DISPLAY, inverted).
 LABEL_OF = {"Atrial fibrillation": "Afib", "ST downsloping": "ST downslopping", "ST upsloping": "ST upslopping"}
-_LEXICON = [(code, re.compile(pattern)) for code, pattern in concepts.LEXICON if code in concepts.FINDINGS]
+#: Free-text forms of findings that the statement lexicon of :mod:`.concepts` does not match (abbreviations, "PVCs",
+#: "T-wave inversion", "ST-T changes"). Longitudinal answers only: the main benchmark keeps the lexicon unchanged.
+_SYNONYMS = [
+    ("PVC", r"\bpvcs?\b|ventricular premature (?:complex|beat|contraction)|ventricular ectop|ventricular extrasystol"),
+    ("PAC", r"\bpacs?\b|atrial premature (?:complex|beat|contraction)|atrial (?:bigeminy|trigeminy)"),
+    ("AFIB", r"\baf\b"),
+    ("FLUTTER", r"\bafl\b"),
+    ("SVT", r"\bp?svt\b"),
+    ("VT", r"\bvt\b"),
+    ("RBBB", r"\brbbb\b"),
+    ("LBBB", r"\blbbb\b"),
+    ("LAFB", r"\blafb\b"),
+    ("LPFB", r"\blpfb\b"),
+    ("LVH", r"\blvh\b"),
+    ("RVH", r"\brvh\b"),
+    ("LAE", r"\blae\b|left atrial abnormality"),
+    ("RAE", r"\brae\b|right atrial abnormality"),
+    ("AVB1", r"(?:prolonged|long) pr\b|\bpr (?:interval )?(?:is )?prolong"),
+    ("QT_LONG", r"(?:prolonged|long) qtc?\b|\bqtc? (?:interval )?(?:is )?prolong"),
+    (
+        "T_ABN",
+        r"t waves? (?:inver|flatten|abnorm|change)|inverted t waves?|flat(?:tened)? t waves?"
+        r"|st-t (?:wave )?(?:abnormal|change|flatten)|repolari[sz]ation abnormal",
+    ),
+    ("ST_DEP", r"st (?:segment )?depress"),
+    ("ST_ELEV", r"st (?:segment )?elevat"),
+    ("OLD_MI", r"pathologic(?:al)? q waves?|qs (?:complex|pattern|wave)|(?:old|prior|previous) (?:infarct|mi)\b"),
+    ("PACED_V", r"paced (?:rhythm|qrs|complex|beats)|pacemaker|biventricular pacing|\bcrt\b"),
+]
+_LEXICON = [(code, re.compile(pattern)) for code, pattern in concepts.LEXICON if code in concepts.FINDINGS] + [
+    (code, re.compile(pattern)) for code, pattern in _SYNONYMS
+]
 _RESOLVED = re.compile(
-    r"\b(?:resolved|resolution|resolving|no longer|disappear\w*|gone|normali[sz]\w*|regress\w*|reverted|returned to"
-    r"|previously present|was present|has improved|improved)\b"
+    r"\b(?:resolved|resolution|resolving|no longer|disappear\w*|gone|normali[sz]\w*|regress\w*|previously present"
+    r"|was present|has improved|improved|(?:been |was |were )?lost)\b"
 )
-_NEW = re.compile(r"\b(?:new|newly|develop\w*|appear\w*|emerg\w*|onset|now shows|now present|interval development)\b")
+_NEW = re.compile(
+    r"\b(?:new|newly|develop(?:ed|ing|ment)|(?:has |have )?appeared|appearance of|emerg(?:ed|ing|ence)|onset|now shows"
+    r"|now present|interval development)\b"
+)
+_SAME = re.compile(
+    r"\b(?:persist\w*|unchanged|still|remains?|remained|stable|continu(?:es|ed|ing)|again|as before|similar"
+    r"|(?:in|on|across) both(?: ecgs| tracings| images)?|throughout|no change in|not new)\b"
+)
+#: "A → B", "A converted to B": A resolved, B new
+_TRANSITION = re.compile(
+    r"→|->|⟶|\b(?:(?:converted|conversion|changed|reverted|returned|progressed|transitioned|transition) (?:back )?to"
+    r"|evolved (?:in)?to|replaced by|gave way to|given way to)\b"
+)
+#: "a shift from A to B": the "to" is a transition
+_FROM_TO = re.compile(
+    r"\b(?:shift\w*|chang\w*|transition\w*|conver\w*|evol\w*|progress\w*|went|moved|switch\w*) from\b"
+    r"[^;\n]{1,80}?\b(to)\b"
+)
+#: "... is new", "... appears new": a "new" that applies to what precedes it
+_IS_BEFORE = re.compile(r"\b(?:is|are|was|were|appears?|seems?|considered|likely|probably)(?: \w+)? $")
+_RESET = re.compile(
+    r"^(?:summary|interpretation|impression|conclusions?|overall|in summary|bottom line|key changes?)\b"
+)
+_CONDITIONAL = re.compile(r"^\W*(?:note:\s*)?(?:if|alternatively|otherwise|should)\b")
+_NEGATOR = re.compile(r"\b(?:no(?! longer)|not|without|absence of|negative for|neither|nor)\b")
 _NO_CHANGE = re.compile(
     r"\b(?:no (?:significant |interval |major |relevant |clinically significant )?changes?|unchanged"
     r"|no new findings|essentially the same|no difference)\b"
 )
-_CLAUSES = re.compile(r"[.;\n]|,(?!\s*\d)")
-_NEGATED = re.compile(r"^(?:no|not|without|absence of|negative for|there (?:is|are) no)\b")
-_INTERVAL = {
-    ("QRS duration", True): re.compile(r"qrs[^.;]*\b(?:widen\w*|wider|increas\w*|prolong\w*|longer|lengthen\w*)"),
-    ("QRS duration", False): re.compile(r"qrs[^.;]*\b(?:narrow\w*|decreas\w*|shorter|shorten\w*)"),
-    ("QTc", True): re.compile(r"\bqtc?\b[^.;]*\b(?:prolong\w*|increas\w*|longer|lengthen\w*)"),
-    ("QTc", False): re.compile(r"\bqtc?\b[^.;]*\b(?:shorten\w*|decreas\w*|shorter)"),
-}
-_OLD = re.compile(
-    r"\b(?:old|pre-?existing|already present|chronic|unchanged|not (?:new|acute)|no (?:new )?acute|no new"
-    r"|was present)\b"
+_PRIOR_WORDS = (
+    r"prior|previous|earlier|earliest|older|oldest|baseline (?:ecg|tracing|image|study)|initial|original"
+    r"|first (?:ecg|tracing|image|study)"
 )
-_ACUTE = re.compile(r"\b(?:acute|new ischemi\w*|new st|stemi|occlusion|evolving)\b")
-_IMAGE_LIST = re.compile(r"images?\s*(\d)((?:\s*(?:,|->|→|>|then|and|followed by)\s*(?:image\s*)?\d)+)")
-_IMAGE = re.compile(r"image\s*(\d)")
+_RECENT_WORDS = (
+    r"most recent|more recent|recent|later|latest|current|newer|newest|follow-?up|subsequent"
+    r"|second (?:ecg|tracing|image|study)|last (?:ecg|tracing|image)"
+)
+_PRIOR = re.compile(rf"\b(?:{_PRIOR_WORDS}|previously)\b")
+_RECENT = re.compile(rf"\b(?:{_RECENT_WORDS}|now)\b")
+_IMAGE_REF = re.compile(r"\b(?:images?|ecg|tracing)\s*#?\s*([1-4])\b")
+_DAY = re.compile(r"\bday\s*(\d+)\b")
+_ROLE_OR_DAY = rf"(?:(?P<role>{_PRIOR_WORDS}|{_RECENT_WORDS})|day\s*(?P<day>\d+))"
+#: "Image 1 (earlier)", "Image 2 (day 3026)", "Image 1 is the earlier", "Image 2: most recent"
+_BIND_AFTER = re.compile(
+    r"\b(?:image|ecg|tracing)\s*#?\s*(?P<img>[1-4])\b\s*[(:,\-\u2013\u2014]?\s*"
+    r"(?:(?:is|was|likely|probably|most likely|appears to be|the|=)\s+)*" + _ROLE_OR_DAY
+)
+#: "Day 27 (Image 1)", "the later ECG (Image 2)", "the most recent ECG is Image 1"
+_BIND_BEFORE = re.compile(
+    _ROLE_OR_DAY + r"(?:\s+(?:ecg|tracing|one|study|image))?\s*(?:\(|is\s+|=\s*|:\s*)\s*"
+    r"(?:image|ecg|tracing)\s*#?\s*(?P<img>[1-4])\b"
+)
+_CLAUSES = re.compile(r"[.;\n]|,(?!\s*\d)")
+_NEGATED = re.compile(
+    r"^(?:(?:with|and|but|while)\s+)?(?:no|not|without|absence of|negative for|there (?:is|are|was|were) no)\b"
+)
+_INTERVAL = {
+    ("QRS duration", True): re.compile(
+        r"\bqrs\b[^.;\n]*\b(?:widen\w*|wider|broaden\w*|broader|increas\w*|lengthen\w*|longer)"
+    ),
+    ("QRS duration", False): re.compile(r"\bqrs\b[^.;\n]*\b(?:narrow(?:ed|er|ing)|decreas\w*|shorter|shorten\w*)"),
+    ("QTc", True): re.compile(r"\bqtc?\b[^.;\n]*\b(?:increas\w*|longer|lengthen\w*|more prolonged|further prolong\w*)"),
+    ("QTc", False): re.compile(r"\bqtc?\b[^.;\n]*\b(?:shorten\w*|decreas\w*|shorter|less prolonged)"),
+}
+_INTERVAL_VALUES = re.compile(r"\b(qrs|qtc?)\b[^.;\n]{0,40}?(\d{2,3})\s*(?:ms)?\s*(?:to|→|->)\s*(\d{2,3})\b")
+_OLD = re.compile(
+    r"\b(?:old|already|pre-?existing|chronic|unchanged|not (?:new|acute)|no (?:new )?acute|no new|was present"
+    r"|were present|previously present|present (?:on|in) both|(?:on|in) both (?:ecgs|tracings|images)|persist\w*)\b"
+)
+_ACUTE = re.compile(r"\b(?:acute|new|newly|stemi|occlusion|evolving|develop(?:ed|ing)|(?:has |have )?appeared)\b")
+_ORDER_KEY = re.compile(r"order|chronolog|sequence|earliest")
+_ARROW_CHAIN = re.compile(r"(?<![\w.])([1-4])((?:\s*(?:→|->|⟶|=>|>|,|and|then)\s*[1-4](?!\w|\.\d))+)")
+_IMAGE_MENTION = re.compile(r"\bimages?\s*#?\s*([1-4])\b")
 
 
 def finding_concepts(name: str) -> set[str]:
@@ -78,32 +168,166 @@ def reference_pairs(ref: dict[str, Any]) -> tuple[set[tuple[str, str]], int]:
     return pairs, left_out
 
 
-def answer_pairs(text: str) -> set[tuple[str, str]]:
+def _assertions(text: str) -> str:
+    """The normalized answer without markdown emphasis and without conditional sentences ("If Image 1 is the more
+    recent ECG, ...", "Alternatively, ..."), which state no finding of their own."""
+    t = re.sub(r"[\u2010-\u2015\u2212]", "-", normalize(text).replace("*", ""))
+    t = re.sub(r"\b(t|st|r|q|p)-(waves?|segments?)\b", r"\1 \2", t)
+    lines = []
+    for line in t.split("\n"):
+        kept = [x for x in re.split(r"(?<=[.!?])\s+", line) if not _CONDITIONAL.match(x)]
+        lines.append(" ".join(kept))
+    return "\n".join(lines)
+
+
+def _nearest(
+    marks: Sequence[tuple[int, int, str | None]], start: int, end: int, forward: frozenset[int] = frozenset()
+) -> tuple[str | None, bool] | None:
+    """Value of the mark nearest to the span [start, end) and whether it comes before it (ties: the one before).
+    Marks whose start is in ``forward`` apply only to what follows them ("sinus rhythm with new LBBB")."""
+    best: tuple[int, int, str | None, bool] | None = None
+    for ms, me, value in marks:
+        before = me <= start
+        if not before and ms in forward:
+            continue
+        gap = start - me if before else max(ms - end, 0)
+        key = (gap, 0 if before else 1)
+        if best is None or key < best[:2]:
+            best = (key[0], key[1], value, before)
+    return None if best is None else (best[2], best[3])
+
+
+def _day_role(day: int, pool: Sequence[int]) -> str | None:
+    """'recent' for the latest of the days in ``pool`` (or a later day), 'prior' for an earlier one."""
+    if len(set(pool)) < 2:
+        return None
+    return "recent" if day >= max(pool) else "prior"
+
+
+def image_roles(text: str, n: int, days: Sequence[int] | None = None) -> dict[int, str | None]:
+    """Which of images 1..n the answer reads as the most recent ('recent') or an earlier one ('prior').
+
+    First the answer's own words ("Image 1 (earlier)", "Day 27 (Image 1)", an order list); then the days the question
+    shows (stamps under A and D, the JSON days under B); with two images, one placed image places the other. An image
+    stays None (unplaced) when nothing says (condition C without an order in the answer)."""
+    t = _assertions(text)
+    pool = list(days) if days else [int(d) for d in _DAY.findall(t)]
+    found: dict[int, set[str]] = {}
+    for pattern in (_BIND_AFTER, _BIND_BEFORE):
+        for m in pattern.finditer(t):
+            k = int(m.group("img"))
+            if m.group("role"):
+                role: str | None = "prior" if _PRIOR.fullmatch(m.group("role")) else "recent"
+            else:
+                role = _day_role(int(m.group("day")), pool)
+            if role and k <= n:
+                found.setdefault(k, set()).add(role)
+    if _ORDER_KEY.search(t):
+        order = order_answer(text, n)
+        if order:
+            for rank, k in enumerate(order):
+                found.setdefault(k, set()).add("recent" if rank == n - 1 else "prior")
+    roles: dict[int, str | None] = {
+        k: (next(iter(found[k])) if len(found.get(k, ())) == 1 else None) for k in range(1, n + 1)
+    }
+    if days and len(days) == n:
+        for k in roles:
+            if roles[k] is None and k not in found:
+                roles[k] = _day_role(int(days[k - 1]), days)
+    if n == 2 and sum(r is not None for r in roles.values()) == 1:
+        placed = next(r for r in roles.values() if r is not None)
+        roles = {k: r if r is not None else ("prior" if placed == "recent" else "recent") for k, r in roles.items()}
+    return roles
+
+
+def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[tuple[str, str]], int]:
+    """(polarity, concept) pairs and interval changes of a change answer, and the number of findings it names that
+    cannot be placed on the prior or the most recent ECG (see the module docstring)."""
+    t = _assertions(text)
+    roles = image_roles(text, 2, days)
+    pool = list(days) if days else [int(d) for d in _DAY.findall(t)]
+    explicit: dict[str, set[str]] = {}
+    placed: dict[str, set[str]] = {}
+    unplaced: set[str] = set()
+    carried: tuple[str, str | None] | None = None
+    for line in t.split("\n"):
+        context = carried
+        header = line.strip(" -#>").endswith(":") or line.lstrip().startswith("#") or len(line.strip()) <= 60
+        first: tuple[str, str | None] | None = None
+        for raw in _CLAUSES.split(line):
+            clause = raw.strip(" -:#>")
+            if not clause:
+                continue
+            if _RESET.match(clause):
+                context = None
+            polarity = [(m.start(), m.end(), "resolved") for m in _RESOLVED.finditer(clause)]
+            news = list(_NEW.finditer(clause))
+            polarity += [(m.start(), m.end(), "new") for m in news]
+            forward = frozenset(
+                m.start()
+                for m in news
+                if m.group() in ("new", "newly") and not _IS_BEFORE.search(clause[max(0, m.start() - 25) : m.start()])
+            )
+            polarity += [(m.start(), m.end(), "same") for m in _SAME.finditer(clause)]
+            polarity += [(m.start(), m.end(), "transition") for m in _TRANSITION.finditer(clause)]
+            polarity += [(m.start(1), m.end(1), "transition") for m in _FROM_TO.finditer(clause)]
+            role: list[tuple[int, int, str | None]] = [(m.start(), m.end(), "prior") for m in _PRIOR.finditer(clause)]
+            role += [(m.start(), m.end(), "recent") for m in _RECENT.finditer(clause)]
+            role += [(m.start(), m.end(), roles.get(int(m.group(1)))) for m in _IMAGE_REF.finditer(clause)]
+            role += [(m.start(), m.end(), _day_role(int(m.group(1)), pool)) for m in _DAY.finditer(clause)]
+            if _NEGATED.match(clause) and not any(v == "resolved" for _, _, v in polarity):
+                continue
+            for code, pattern in _LEXICON:
+                for m in pattern.finditer(clause):
+                    if _NEGATOR.search(clause[max(0, m.start() - 30) : m.start()]):
+                        continue
+                    mark: tuple[str, str | None] | None = context
+                    pol = _nearest(polarity, m.start(), m.end(), forward)
+                    rol = _nearest(role, m.start(), m.end())
+                    if pol is not None:
+                        value, before = pol
+                        mark = ("pol", ("new" if before else "resolved") if value == "transition" else value)
+                    elif rol is not None:
+                        mark = ("role", rol[0])
+                    if mark is None:
+                        explicit.setdefault(code, set()).add("new")
+                    elif mark[0] == "pol":
+                        explicit.setdefault(code, set()).add(str(mark[1]))
+                    elif mark[1] is None:
+                        unplaced.add(code)
+                    else:
+                        placed.setdefault(code, set()).add(mark[1])
+            steady = sorted((ms, v) for ms, _, v in polarity if v != "transition")
+            if steady:
+                context = ("pol", steady[-1][1])
+                first = first or ("pol", steady[0][1])
+            elif role:
+                values = {v for _, _, v in role}
+                context = None if values >= {"prior", "recent"} else ("role", max(role, key=lambda x: x[0])[2])
+                first = first or context
+            elif polarity:
+                context = None
+        carried = first if header and first is not None else context
+    pairs = {(p, c) for c, ps in explicit.items() for p in ps if p != "same"}
+    for c, where in placed.items():
+        if c not in explicit and len(where) == 1:
+            pairs.add(("new" if where == {"recent"} else "resolved", c))
+    for sentence in re.split(r"[;\n]|\.(?!\d)", t):
+        for (measure, up), pattern in _INTERVAL.items():
+            hit = pattern.search(sentence)
+            if hit and not _NEGATOR.search(sentence[max(0, hit.start() - 30) : hit.end()]):
+                pairs.add(("interval", f"{measure}|{'up' if up else 'down'}"))
+        for m in _INTERVAL_VALUES.finditer(sentence):
+            a, b = int(m.group(2)), int(m.group(3))
+            if a != b:
+                measure = "QRS duration" if m.group(1) == "qrs" else "QTc"
+                pairs.add(("interval", f"{measure}|{'up' if b > a else 'down'}"))
+    return pairs, len(unplaced - explicit.keys() - placed.keys())
+
+
+def answer_pairs(text: str, days: Sequence[int] | None = None) -> set[tuple[str, str]]:
     """(polarity, concept) pairs and interval changes stated in a change answer."""
-    pairs: set[tuple[str, str]] = set()
-    state = "new"
-    for clause in _CLAUSES.split(normalize(text)):
-        clause = clause.strip(" -:*")
-        if not clause:
-            continue
-        marks = sorted(
-            [(m.start(), "resolved") for m in _RESOLVED.finditer(clause)]
-            + [(m.start(), "new") for m in _NEW.finditer(clause)]
-        )
-        if _NEGATED.match(clause) and not any(p == "resolved" for _, p in marks):
-            continue
-        for code, pattern in _LEXICON:
-            for m in pattern.finditer(clause):
-                before = [p for pos, p in marks if pos <= m.start()]
-                after = [p for pos, p in marks if pos > m.start()]
-                pairs.add((before[-1] if before else after[0] if after else state, code))
-        if marks:
-            state = marks[-1][1]
-    text_l = normalize(text)
-    for (measure, up), pattern in _INTERVAL.items():
-        if pattern.search(text_l):
-            pairs.add(("interval", f"{measure}|{'up' if up else 'down'}"))
-    return pairs
+    return _change_reading(text, days)[0]
 
 
 def says_no_change(text: str) -> bool:
@@ -126,19 +350,30 @@ def acute_answer(text: str) -> bool | None:
     return None
 
 
-def order_answer(text: str, n: int) -> list[int] | None:
-    """The order of images 1..n given in the answer, or None when it does not name each image once."""
-    t = normalize(text)
-    sentence = next((s for s in re.split(r"[.\n]", t) if re.search(r"order|chronolog|earliest|first", s)), t)
-    m = _IMAGE_LIST.search(sentence)
-    digits = (
-        [int(m.group(1)), *map(int, re.findall(r"\d", m.group(2)))] if m else [int(d) for d in _IMAGE.findall(sentence)]
-    )
+def _order_in(region: str, n: int) -> list[int] | None:
+    chain = _ARROW_CHAIN.search(region)
+    mention = _IMAGE_MENTION.search(region)
+    if chain and (mention is None or chain.start() < mention.end()):
+        digits = [int(chain.group(1)), *map(int, re.findall(r"[1-4]", chain.group(2)))]
+    else:
+        digits = [int(d) for d in _IMAGE_MENTION.findall(region)]
     seen: list[int] = []
     for d in digits:
         if d not in seen:
             seen.append(d)
+        if len(seen) == n:
+            break
     return seen if sorted(seen) == list(range(1, n + 1)) else None
+
+
+def order_answer(text: str, n: int) -> list[int] | None:
+    """The order of images 1..n given in the answer: the first n distinct images named from the first order keyword
+    ("order", "chronological", ...) on, or from the start of the answer; a bare chain ("1 → 3 → 2") counts too. None
+    when that does not name each image once."""
+    t = normalize(text).replace("*", "")
+    key = _ORDER_KEY.search(t)
+    found = _order_in(t[key.start() : key.start() + 600], n) if key else None
+    return found or _order_in(t[:600], n)
 
 
 def concordance(pred: list[int], ref: list[int]) -> float:
@@ -154,14 +389,20 @@ def _f1(pred: set[Any], ref: set[Any]) -> tuple[int, int, int, float]:
 
 
 def score_item(
-    question_type: str, value: object, reference: dict[str, Any], stamp_reference: dict[str, Any] | None, n_images: int
+    question_type: str,
+    value: object,
+    reference: dict[str, Any],
+    stamp_reference: dict[str, Any] | None,
+    n_images: int,
+    days: Sequence[int] | None = None,
 ) -> dict[str, Any]:
-    """Item scores of one answer (see the module docstring); a missing answer scores as an empty one."""
+    """Item scores of one answer (see the module docstring); a missing answer scores as an empty one. ``days``: the
+    day of each image that the question shows (stamps under A and D, JSON days under B; None under C)."""
     answer = "" if value is None or (isinstance(value, float) and value != value) else str(value)
     out: dict[str, Any] = {"parsed": bool(normalize(answer))}
     if question_type == "change":
         ref, left_out = reference_pairs(reference)
-        pred = answer_pairs(answer)
+        pred, unplaced = _change_reading(answer, days)
         tp, fp, fn, f1 = _f1(pred, ref)
         out.update(
             tp=tp,
@@ -169,7 +410,10 @@ def score_item(
             fn=fn,
             f1=f1,
             left_out=left_out,
-            no_change_ok=float(says_no_change(answer) == bool(reference.get("no_change"))),
+            unplaced=unplaced,
+            no_change_ok=float(
+                (bool(_NO_CHANGE.search(normalize(answer))) and not pred) == bool(reference.get("no_change"))
+            ),
         )
         if stamp_reference is not None:
             stamp, _ = reference_pairs(stamp_reference)
@@ -194,6 +438,16 @@ def score_item(
     return out
 
 
+def shown_days(q: Any) -> list[int] | None:
+    """The day of each image that a question shows: the header stamps (A, D), the JSON days (B), none (C)."""
+    condition = str(q.condition)
+    if condition in ("A", "D"):
+        return [int(h.split()[-1]) for h in json.loads(str(q.image_headers))]
+    if condition == "B":
+        return [int(d) for d in json.loads(str(q.true_days))]
+    return None
+
+
 def score_items(questions: pd.DataFrame, answers: pd.Series) -> pd.DataFrame:
     """One row of item scores per question that has an answer row (a missing answer scores as an empty answer)."""
     rows = []
@@ -201,7 +455,7 @@ def score_items(questions: pd.DataFrame, answers: pd.Series) -> pd.DataFrame:
         ref = json.loads(str(q.reference))
         stamp = json.loads(str(q.reference_if_stamps_followed)) if str(q.condition) == "D" else None
         n = len(json.loads(str(q.ecg_ids)))
-        s = score_item(str(q.question_type), answers.get(str(q.qa_id), ""), ref, stamp, n)
+        s = score_item(str(q.question_type), answers.get(str(q.qa_id), ""), ref, stamp, n, shown_days(q))
         rows.append(
             {
                 "qa_id": q.qa_id,
@@ -220,6 +474,7 @@ METRICS = [
     ("change", "f1_micro", "micro_f1", "set F1 of (new | resolved, finding) pairs and interval changes, micro"),
     ("change", "f1_item", "f1", "mean item F1 (1.0 for a correct 'no significant change')"),
     ("change", "no_change_accuracy", "no_change_ok", "says 'no significant change' exactly when there is none"),
+    ("change", "unplaced_findings", "unplaced", "findings named on an image the answer does not place in time (mean)"),
     ("change", "flip_rate", "flip", "condition D: agrees better with the stamps than with the true order"),
     ("ischemia", "accuracy", "score", "new acute ischemia against an old pattern (angiography verdict)"),
     ("sequence", "exact_order", "exact", "the order of all images is right"),

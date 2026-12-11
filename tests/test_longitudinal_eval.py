@@ -207,6 +207,22 @@ def test_change_answers_keep_their_polarity(text, pairs):
         ),
         ("If Image 1 is the more recent ECG, the findings are reversed. No significant change.", None, set(), 0),
         ("No intermittent QRS widening; no new ST-T changes.", None, set(), 0),
+        # nested lists under headings; "No significant change" then states of both ECGs; "gone from A to B"
+        (
+            "Comparison (Image 2 vs. Image 1):\n* **New findings (Image 2):**\n  * SVT.\n* **Resolved findings:**\n"
+            "  * PACs.\n* **Unchanged findings:**\n  * Left axis deviation.",
+            None,
+            {("new", "SVT"), ("resolved", "PAC")},
+            0,
+        ),
+        ("No significant change.\n\nBoth ECGs show:\n- Sinus rhythm.\n- Normal axis.", None, set(), 0),
+        (
+            "Unchanged on both tracings:\n- Atrial fibrillation.\nNew in Image 2:\n- Rate is faster.\n"
+            "- Nonspecific ST-T changes.\nKey change: atrial fibrillation has gone from a controlled to a rapid rate.",
+            None,
+            {("new", "T_ABN")},
+            0,
+        ),
     ],
 )
 def test_change_answers_described_per_ecg(text, days, pairs, unplaced):

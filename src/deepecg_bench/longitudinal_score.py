@@ -71,8 +71,8 @@ _LEXICON = [(code, re.compile(pattern)) for code, pattern in concepts.LEXICON if
     (code, re.compile(pattern)) for code, pattern in _SYNONYMS
 ]
 _RESOLVED = re.compile(
-    r"\b(?:resolved|resolution|resolving|no longer|disappear\w*|gone|normali[sz]\w*|regress\w*|previously present"
-    r"|was present|has improved|improved|(?:been |was |were )?lost)\b"
+    r"\b(?:resolved|resolution|resolving|no longer|disappear\w*|gone(?! from)|normali[sz]\w*|regress\w*"
+    r"|previously present|was present|has improved|improved|(?:been |was |were )?lost)\b"
 )
 _NEW = re.compile(
     r"\b(?:new|newly|develop(?:ed|ing|ment)|(?:has |have )?appeared|appearance of|emerg(?:ed|ing|ence)|onset|now shows"
@@ -80,7 +80,8 @@ _NEW = re.compile(
 )
 _SAME = re.compile(
     r"\b(?:persist\w*|unchanged|still|remains?|remained|stable|continu(?:es|ed|ing)|again|as before|similar"
-    r"|(?:in|on|across) both(?: ecgs| tracings| images)?|throughout|no change in|not new)\b"
+    r"|(?:in|on|across) both(?: ecgs| tracings| images)?|both (?:ecgs|tracings|images)|throughout|no change in"
+    r"|not new)\b"
 )
 #: "A → B", "A converted to B": A resolved, B new
 _TRANSITION = re.compile(
@@ -89,7 +90,7 @@ _TRANSITION = re.compile(
 )
 #: "a shift from A to B": the "to" is a transition
 _FROM_TO = re.compile(
-    r"\b(?:shift\w*|chang\w*|transition\w*|conver\w*|evol\w*|progress\w*|went|moved|switch\w*) from\b"
+    r"\b(?:shift\w*|chang\w*|transition\w*|conver\w*|evol\w*|progress\w*|went|gone|moved|switch\w*) (from)\b"
     r"[^;\n]{1,80}?\b(to)\b"
 )
 #: "... is new", "... appears new": a "new" that applies to what precedes it
@@ -176,7 +177,8 @@ def reference_pairs(ref: dict[str, Any]) -> tuple[set[tuple[str, str]], int]:
 def _assertions(text: str) -> str:
     """The normalized answer without markdown emphasis and without conditional sentences ("If Image 1 is the more
     recent ECG, ...", "Alternatively, ..."), which state no finding of their own."""
-    t = re.sub(r"[\u2010-\u2015\u2212]", "-", normalize(text).replace("*", ""))
+    t = re.sub(r"(?m)^(\s*)[*\u2022]\s+", r"\1- ", normalize(text))
+    t = re.sub(r"[\u2010-\u2015\u2212]", "-", t.replace("*", ""))
     t = re.sub(r"\b(t|st|r|q|p)-(waves?|segments?)\b", r"\1 \2", t)
     lines = []
     for line in t.split("\n"):
@@ -254,10 +256,17 @@ def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[t
     explicit: dict[str, set[str]] = {}
     placed: dict[str, set[str]] = {}
     unplaced: set[str] = set()
+    loose: set[str] = set()
     carried: tuple[str, str | None] | None = None
+    section: tuple[str, str | None] | None = None
     for line in t.split("\n"):
-        context = carried
-        header = line.strip(" -#>").endswith(":") or line.lstrip().startswith("#") or len(line.strip()) <= 60
+        bullet = bool(re.match(r"\s*(?:-|\d+[.)])\s", line))
+        header = (
+            line.strip(" -#>").endswith(":")
+            or line.lstrip().startswith("#")
+            or (not bullet and 0 < len(line.strip()) <= 60)
+        )
+        context = section if bullet else carried
         first: tuple[str, str | None] | None = None
         for raw in _CLAUSES.split(line):
             clause = raw.strip(" -:#>")
@@ -268,26 +277,33 @@ def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[t
             polarity = [(m.start(), m.end(), "resolved") for m in _RESOLVED.finditer(clause)]
             news = list(_NEW.finditer(clause))
             polarity += [(m.start(), m.end(), "new") for m in news]
-            forward = frozenset(
+            forward = {
                 m.start()
                 for m in news
                 if m.group() in ("new", "newly") and not _IS_BEFORE.search(clause[max(0, m.start() - 25) : m.start()])
-            )
+            }
             polarity += [(m.start(), m.end(), "same") for m in _SAME.finditer(clause)]
+            polarity += [(m.start(), m.end(), "same") for m in _NO_CHANGE.finditer(clause)]
             polarity += [(m.start(), m.end(), "transition") for m in _TRANSITION.finditer(clause)]
-            polarity += [(m.start(1), m.end(1), "transition") for m in _FROM_TO.finditer(clause)]
+            for m in _FROM_TO.finditer(clause):
+                polarity += [(m.start(1), m.end(1), "resolved"), (m.start(2), m.end(2), "new")]
+                forward |= {m.start(1), m.start(2)}
             role: list[tuple[int, int, str | None]] = [(m.start(), m.end(), "prior") for m in _PRIOR.finditer(clause)]
             role += [(m.start(), m.end(), "recent") for m in _RECENT.finditer(clause)]
             role += [(m.start(), m.end(), roles.get(int(m.group(1)))) for m in _IMAGE_REF.finditer(clause)]
             role += [(m.start(), m.end(), _day_role(int(m.group(1)), pool)) for m in _DAY.finditer(clause)]
-            if _NEGATED.match(clause) and not any(v == "resolved" for _, _, v in polarity):
+            negated = bool(_NEGATED.match(clause)) and not any(v == "resolved" for _, _, v in polarity)
+            if negated:  # "No significant change." sets an unchanged context and states no finding
+                if any(v == "same" for _, _, v in polarity):
+                    context = ("pol", "same")
+                    first = first or context
                 continue
             for code, pattern in _LEXICON:
                 for m in pattern.finditer(clause):
                     if _NEGATOR.search(clause[max(0, m.start() - 30) : m.start()]):
                         continue
                     mark: tuple[str, str | None] | None = context
-                    pol = _nearest(polarity, m.start(), m.end(), forward)
+                    pol = _nearest(polarity, m.start(), m.end(), frozenset(forward))
                     rol = _nearest(role, m.start(), m.end())
                     if pol is not None:
                         value, before = pol
@@ -295,7 +311,7 @@ def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[t
                     elif rol is not None:
                         mark = ("role", rol[0])
                     if mark is None:
-                        explicit.setdefault(code, set()).add("new")
+                        loose.add(code)
                     elif mark[0] == "pol":
                         explicit.setdefault(code, set()).add(str(mark[1]))
                     elif mark[1] is None:
@@ -308,15 +324,23 @@ def _change_reading(text: str, days: Sequence[int] | None = None) -> tuple[set[t
                 first = first or ("pol", steady[0][1])
             elif role:
                 values = {v for _, _, v in role}
-                context = None if values >= {"prior", "recent"} else ("role", max(role, key=lambda x: x[0])[2])
+                images = {m.group(1) for m in _IMAGE_REF.finditer(clause)}
+                comparison = values >= {"prior", "recent"} or len(images) > 1
+                context = None if comparison else ("role", max(role, key=lambda x: x[0])[2])
                 first = first or context
             elif polarity:
                 context = None
-        carried = first if header and first is not None else context
+        if header:
+            section = first if first is not None else (None if _RESET.match(line.strip(" -#>")) else section)
+            carried = section
+        else:
+            carried = context
     pairs = {(p, c) for c, ps in explicit.items() for p in ps if p != "same"}
     for c, where in placed.items():
         if c not in explicit and len(where) == 1:
             pairs.add(("new" if where == {"recent"} else "resolved", c))
+    # a finding named with no polarity, ECG or context anywhere counts as new, unless the answer places it elsewhere
+    pairs |= {("new", c) for c in loose - explicit.keys() - placed.keys() - unplaced}
     for sentence in re.split(r"[;\n]|\.(?!\d)", t):
         for (measure, up), pattern in _INTERVAL.items():
             hit = pattern.search(sentence)

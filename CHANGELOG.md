@@ -11,6 +11,15 @@ ground-truth files) and `tasks_hash` (`tasks.yaml`); a change to either is liste
 - `tasks_hash` is now the SHA-256 of the parsed task content (comments and layout do not change it):
   `75566d5ea517060d77d2626ab5593274ec0a1b601a261f0f533f0497eb06a06d`.
 
+### Longitudinal questions (proposed add-on, not part of v1.0.0)
+- `python -m deepecg_bench.qagen.longitudinal` builds questions over two to four ECGs of one patient: what changed
+  since the prior ECG (change), new acute ischemia or an old pattern (ischemia, needs an angiography label and a
+  baseline at least 7 days earlier) and chronological order of shuffled ECGs with an irreversible change (sequence).
+  Each item comes under four timestamp conditions (header stamp, JSON payload, none, conflicting stamps) and two
+  layouts (separate images, side by side). Days count from the patient's first ECG; dates are never written out.
+  ECGs marked `in_benchmark=False` (for example earlier test-pool ECGs) serve only as priors. The released pairs,
+  `gt_hash` and `tasks_hash` do not change.
+
 ### Generative set
 - The list of the 1,000 ECGs of the generative set (5,497 questions, `generative_1k`) is part of the package:
   `subset_lists/generative_1k.csv` with the WFDB record name (`ecg_id`) and record path (`path`) of each ECG. Their

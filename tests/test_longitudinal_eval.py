@@ -287,6 +287,10 @@ def test_ischemia_and_order_parsers():
     }
     assert S.acute_answer("The ST depression is new on the later ECG; it was not present on Day 0.") is True
     assert S.acute_answer("The pattern is present on both ECGs.") is False
+    assert S.acute_answer("Sinus rhythm. The ECG does not show any acute ischemic changes.") is False
+    assert S.acute_answer("Paced rhythm with no signs of acute ischemia. Answer: none") is False
+    assert S.acute_answer("Regular rhythm with narrow QRS. Answer: no") is False
+    assert S.acute_answer("Inferior ST elevation: acute ischemia, absent on the earlier ECG.") is True
     assert S.concordance([3, 1, 2], [3, 1, 2]) == 1.0 and S.concordance([2, 1, 3], [1, 2, 3]) == pytest.approx(2 / 3)
 
 

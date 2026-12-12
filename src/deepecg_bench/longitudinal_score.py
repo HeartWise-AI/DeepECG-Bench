@@ -145,6 +145,7 @@ _OLD = re.compile(
     r"|were present|previously present|present (?:on|in) both|(?:on|in) both (?:ecgs|tracings|images)|persist\w*)\b"
 )
 _ACUTE = re.compile(r"\b(?:acute|new|newly|stemi|occlusion|evolving|develop(?:ed|ing)|(?:has |have )?appeared)\b")
+_FINAL_YES_NO = re.compile(r"\banswer:\s*\"?(yes|no)\b[^\n]*\s*$")
 _ORDER_KEY = re.compile(r"order|chronolog|sequence|earliest")
 _ARROW_CHAIN = re.compile(r"(?<![\w.])([1-4])((?:\s*(?:→|->|⟶|=>|>|,|and|then)\s*[1-4](?!\w|\.\d))+)")
 _IMAGE_MENTION = re.compile(r"\b(?:images?|ecgs?|recordings?)\s*#?\s*([1-4])\b")
@@ -386,16 +387,21 @@ def says_no_change(text: str) -> bool:
 def acute_answer(text: str) -> bool | None:
     """True: new acute ischemia; False: an old pattern or no new acute ischemia; None: not stated.
 
-    A leading Yes/No decides; otherwise the first sentence that states either decides (an answer can name old findings
-    after its verdict, as the reference answers do)."""
+    A leading Yes/No decides, then a closing "Answer: yes/no"; otherwise the first sentence that states either decides
+    (an answer can name old findings after its verdict, as the reference answers do), and a negation shortly before
+    "acute" ("no signs of acute ischemia") reads as no new acute ischemia."""
     head = yes_no(text)
     if head is not None:
         return head
+    final = _FINAL_YES_NO.search(normalize(text))  # a closing "Answer: no" (OpenTSLM's answer format)
+    if final:
+        return final.group(1) == "yes"
     for sentence in re.split(r"[.\n]", normalize(text)):
         if _OLD.search(sentence):
             return False
-        if _ACUTE.search(sentence):
-            return True
+        hit = _ACUTE.search(sentence)
+        if hit:  # "does not show any acute ischemic changes" states no new acute ischemia
+            return not _NEGATOR.search(sentence[max(0, hit.start() - 40) : hit.start()])
     return None
 
 

@@ -145,6 +145,10 @@ _OLD = re.compile(
     r"|were present|previously present|present (?:on|in) both|(?:on|in) both (?:ecgs|tracings|images)|persist\w*)\b"
 )
 _ACUTE = re.compile(r"\b(?:acute|new|newly|stemi|occlusion|evolving|develop(?:ed|ing)|(?:has |have )?appeared)\b")
+_ABSENT_BEFORE = re.compile(
+    r"\b(?:not|no longer)\s+(?:seen|present|evident|visible)\s+(?:on|in)\s+the\s+"
+    r"(?:earlier|prior|previous|first|older)\b"
+)
 _FINAL_YES_NO = re.compile(r"\banswer:\s*\"?(yes|no)\b[^\n]*\s*$")
 _ORDER_KEY = re.compile(r"order|chronolog|sequence|earliest")
 _ARROW_CHAIN = re.compile(r"(?<![\w.])([1-4])((?:\s*(?:→|->|⟶|=>|>|,|and|then)\s*[1-4](?!\w|\.\d))+)")
@@ -388,8 +392,9 @@ def acute_answer(text: str) -> bool | None:
     """True: new acute ischemia; False: an old pattern or no new acute ischemia; None: not stated.
 
     A leading Yes/No decides, then a closing "Answer: yes/no"; otherwise the first sentence that states either decides
-    (an answer can name old findings after its verdict, as the reference answers do), and a negation shortly before
-    "acute" ("no signs of acute ischemia") reads as no new acute ischemia."""
+    (an answer can name old findings after its verdict, as the reference answers do), and a negation earlier in the
+    sentence ("no ST deviation that would suggest acute ischemia"; not after "but"/"however", and not "not seen on the
+    earlier ECG") reads as no new acute ischemia."""
     head = yes_no(text)
     if head is not None:
         return head
@@ -400,8 +405,10 @@ def acute_answer(text: str) -> bool | None:
         if _OLD.search(sentence):
             return False
         hit = _ACUTE.search(sentence)
-        if hit:  # "does not show any acute ischemic changes" states no new acute ischemia
-            return not _NEGATOR.search(sentence[max(0, hit.start() - 40) : hit.start()])
+        if hit:  # "no ST deviation that would suggest acute ischemia" states no new acute ischemia
+            before = _ABSENT_BEFORE.sub(" ", sentence[: hit.start()])  # "not seen on the earlier ECG" signals new
+            before = re.split(r"\b(?:but|however|although|yet|whereas)\b", before)[-1]
+            return not _NEGATOR.search(before)
     return None
 
 

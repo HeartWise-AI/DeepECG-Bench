@@ -291,6 +291,12 @@ def test_ischemia_and_order_parsers():
     assert S.acute_answer("Paced rhythm with no signs of acute ischemia. Answer: none") is False
     assert S.acute_answer("Regular rhythm with narrow QRS. Answer: no") is False
     assert S.acute_answer("Inferior ST elevation: acute ischemia, absent on the earlier ECG.") is True
+    assert (
+        S.acute_answer("There are no significant ST deviations or T-wave inversions that would suggest acute MI.")
+        is False
+    )
+    assert S.acute_answer("ST elevation not seen on the earlier ECG, consistent with acute ischemia.") is True
+    assert S.acute_answer("There were no Q waves before, but there is acute inferior ST elevation now.") is True
     assert S.concordance([3, 1, 2], [3, 1, 2]) == 1.0 and S.concordance([2, 1, 3], [1, 2, 3]) == pytest.approx(2 / 3)
 
 

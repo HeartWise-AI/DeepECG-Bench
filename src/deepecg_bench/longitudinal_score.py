@@ -75,7 +75,8 @@ _RESOLVED = re.compile(
     r"|previously present|was present|has improved|improved|(?:been |was |were )?lost)\b"
 )
 _NEW = re.compile(
-    r"\b(?:new|newly|develop(?:ed|ing|ment)|(?:has |have )?appeared|appearance of|emerg(?:ed|ing|ence)|onset|now shows"
+    r"\b(?:new|newly|develop(?:ed|ing|ment)|(?:has |have )?appeared(?! to\b)|appearance of|emerg(?:ed|ing|ence)|onset"
+    r"|now shows"
     r"|now present|interval development)\b"
 )
 _SAME = re.compile(
@@ -144,7 +145,9 @@ _OLD = re.compile(
     r"\b(?:old|already|pre-?existing|chronic|unchanged|not (?:new|acute)|no (?:new )?acute|no new|was present"
     r"|were present|previously present|present (?:on|in) both|(?:on|in) both (?:ecgs|tracings|images)|persist\w*)\b"
 )
-_ACUTE = re.compile(r"\b(?:acute|new|newly|stemi|occlusion|evolving|develop(?:ed|ing)|(?:has |have )?appeared)\b")
+_ACUTE = re.compile(
+    r"\b(?:acute|new|newly|stemi|occlusion|evolving|develop(?:ed|ing)|(?:has |have )?appeared(?! to\b))\b"
+)
 _ABSENT_BEFORE = re.compile(
     r"\b(?:not|no longer)\s+(?:seen|present|evident|visible)\s+(?:on|in)\s+the\s+"
     r"(?:earlier|prior|previous|first|older)\b"

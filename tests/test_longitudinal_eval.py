@@ -220,6 +220,13 @@ def test_change_answers_keep_their_polarity(text, pairs):
         ("No significant change.\n\nBoth ECGs show:\n- Sinus rhythm.\n- Normal axis.", None, set(), 0),
         ("Sinus rhythm on both.\n- No new Q waves, ST-segment deviation or T-wave inversion.", None, set(), 0),
         ("No atrial fibrillation, new right bundle branch block.", None, {("new", "RBBB")}, 0),
+        # "appeared to be" is a hedge, not a new finding
+        (
+            "Resolved:\n- The rapid rate on the prior ECG has resolved. It appeared to be atrial fibrillation.",
+            None,
+            {("resolved", "AFIB")},
+            0,
+        ),
         # a heading's polarity outranks an image named under it; prose does not
         ("New findings in Image 2:\n- T-wave inversion is more pronounced in Image 2.", None, {("new", "T_ABN")}, 0),
         ("Atrial fibrillation has resolved. Image 2 shows LBBB.", [0, 27], {("resolved", "AFIB"), ("new", "LBBB")}, 0),

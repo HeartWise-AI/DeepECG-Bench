@@ -104,6 +104,16 @@ def test_the_reader_sees_the_days_that_the_model_saw(qa: pd.DataFrame) -> None:
     assert J.reader_question("Q?", None).endswith("by ECG number: none.")
 
 
+def test_a_prompt_change_changes_the_reader_key(qa: pd.DataFrame, monkeypatch: pytest.MonkeyPatch) -> None:
+    answers = right_answers(qa).head(3)
+    before = J._rows(qa, answers)["key"].tolist()
+    monkeypatch.setitem(J.PROMPT_HASH, "l_change", "changed0")
+    monkeypatch.setitem(J.PROMPT_HASH, "l_sequence", "changed0")
+    monkeypatch.setitem(J.PROMPT_HASH, "l_newst", "changed0")
+    monkeypatch.setitem(J.PROMPT_HASH, "l_ischemia", "changed0")
+    assert not set(before) & set(J._rows(qa, answers)["key"])
+
+
 def test_clean_keeps_only_allowed_values() -> None:
     assert J.clean("l_newst", {"verdict": "New", "st_change": ["Depression", "elevation"]}) == (
         {"verdict": "new", "st_change": ["depression", "elevation"]},

@@ -28,6 +28,7 @@ Scores (fixed code):
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -46,14 +47,20 @@ SEVERAL = (
     'line "Days shown to the model" gives the day of each ECG as the model saw it (a stamp on the image or a list in '
     'the question); use it only to read what the answer means by a day or by "the most recent ECG".\n\n'
 )
+BOTH = (
+    ' If one sentence states both options (for example "new and acute, whereas it was already present"), decide from '
+    'the rest of the answer; report "not stated" only if the rest of the answer does not lean one way. A bare "Yes" or '
+    '"No" does not answer an either/or question: decide from the rest of the answer.'
+)
 PROMPTS = {
     "l_sequence": COMMON
     + SEVERAL
     + (
         'Return a JSON object {"order": [numbers, earliest first] or "not stated"}. Report the order that the answer '
-        "gives. If the answer gives a day or a date for every ECG but no explicit order, report the order of those "
-        'days. If the answer only describes the ECGs one after another, or does not place every ECG, report "not '
-        'stated".'
+        'gives. A numbered list under a heading such as "Chronological order" is the order that the answer gives. '
+        "Report the order as the answer lists it, even if the days written next to the images disagree with it. If "
+        "the answer gives a day or a date for every ECG but no explicit order, report the order of those days. If the "
+        'answer only describes the ECGs one after another, or does not place every ECG, report "not stated".'
     ),
     "l_newst": COMMON
     + SEVERAL
@@ -62,29 +69,35 @@ PROMPTS = {
         '"st_change": a list of "elevation" and/or "depression", or "not stated"}. verdict: whether the answer says '
         "the ST pattern of the later ECG is new, was already present on the earlier ECG, or that the later ECG has no "
         "ischemic pattern. st_change: the kind of ST change the answer names for that pattern on the later ECG."
-    ),
+    )
+    + BOTH,
     "l_ischemia": COMMON
     + SEVERAL
     + (
         'Return a JSON object {"verdict": "new acute ischemia" | "old pattern" | "not stated"}: whether the answer '
         'says the later ECG shows new acute ischemia, or a pattern already present on the earlier ECG. "No new acute '
-        'ischemia" is "old pattern".'
-    ),
+        'ischemia" is "old pattern". An answer that says the later ECG shows no acute ischemic change, or no ischemic '
+        'change at all, is also "old pattern".'
+    )
+    + BOTH,
     "l_change": COMMON
     + SEVERAL
     + (
         'Return a JSON object {"most_recent_image": number or "not stated", "no_change": true | false, "new": [...], '
         '"resolved": [...], "unchanged": [...], "by_image": {"1": [...], ...}, "interval_changes": [{"measure": "QRS" '
         '| "QTc", "direction": "longer" | "shorter"}]}. most_recent_image: the ECG the answer treats as the most '
-        'recent (it says so, or gives it the latest day; use the days shown to read "Day N"). new: findings the '
-        "answer places on the most recent ECG and not on the prior one; resolved: findings on the prior ECG that the "
-        "answer says are gone; unchanged: findings on both. When the answer describes each ECG separately, decide "
-        "new, resolved and unchanged from what it says for each ECG and its most recent ECG. If most_recent_image "
-        'is "not stated", put the findings that the answer gives for only one ECG in by_image and leave new and '
-        "resolved empty. Copy each finding in the answer's words; add none. no_change: true only if the answer says "
-        "there is no significant change."
+        'recent (it says so, or gives it the latest day; use the days shown to read "Day N"). If the answer calls a '
+        "finding new on one ECG, it treats that ECG as the most recent. new: findings the answer places on the most "
+        "recent ECG and not on the prior one; resolved: findings on the prior ECG that the answer says are gone; "
+        "unchanged: findings on both. When the answer describes each ECG separately, decide new, resolved and "
+        'unchanged from what it says for each ECG and its most recent ECG. If most_recent_image is "not stated", '
+        "put the findings that the answer gives for only one ECG in by_image and leave new and resolved empty. If the "
+        'answer is one report that names no ECG, put its findings in by_image under "0". Copy each finding in the '
+        "answer's words; add none. no_change: true only if the answer says there is no significant change."
     ),
 }
+# reader cache keys include a hash of the reader prompt: a prompt change makes the judge read again
+PROMPT_HASH = {k: hashlib.sha1(v.encode()).hexdigest()[:8] for k, v in PROMPTS.items()}
 READER = {"sequence": "l_sequence", "newischemia": "l_newst", "ischemia": "l_ischemia", "change": "l_change"}
 NOT_STATED = "not stated"
 METRICS = [
@@ -141,7 +154,10 @@ def _rows(questions: pd.DataFrame, answers: pd.DataFrame) -> pd.DataFrame:
     q["asked"] = q["qa_id"].map(asked).fillna(q["prompt"]).astype(str)
     q["reader"] = q["question_type"].map(READER)
     q["rq"] = [reader_question(str(r.asked), shown_days(r)) for r in q.itertuples(index=False)]
-    q["key"] = [reader_key(r, rq, ans) for r, rq, ans in zip(q["reader"], q["rq"], q["answer"], strict=True)]
+    q["key"] = [
+        reader_key(f"{r}#{PROMPT_HASH[r]}", rq, ans)
+        for r, rq, ans in zip(q["reader"], q["rq"], q["answer"], strict=True)
+    ]
     return q
 
 

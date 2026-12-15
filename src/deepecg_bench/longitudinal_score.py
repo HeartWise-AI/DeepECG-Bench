@@ -604,15 +604,21 @@ METRICS = [
 ]
 
 
-def summarise(items: pd.DataFrame, name: str, replicates: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+def summarise(
+    items: pd.DataFrame,
+    name: str,
+    replicates: int | None = None,
+    measures: list[tuple[str, str, str, str]] | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Estimates with 95% intervals per question type, metric, condition and layout; and paired condition
-    differences (A-C, A-B, B-C, D-C, D-A) and layout differences (side by side - separate) on the same draws."""
+    differences (A-C, A-B, B-C, D-C, D-A) and layout differences (side by side - separate) on the same draws.
+    ``measures``: (question type, metric, item column or "micro_f1", description); default ``METRICS``."""
     tasks = load_tasks()
     boot = ClusterBootstrap(items["patient_id"], replicates or tasks["bootstrap"]["replicates"], tasks["seed"])
     rows, reps = [], {}
     for (qtype, cond, layout), g in items.groupby(["question_type", "condition", "layout"]):
         weights = boot.weights(g["patient_id"])
-        for mtype, metric, col, _ in METRICS:
+        for mtype, metric, col, _ in measures or METRICS:
             if mtype != qtype or (col not in g.columns and col != "micro_f1"):
                 continue
             if col == "micro_f1":

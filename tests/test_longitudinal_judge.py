@@ -212,6 +212,15 @@ def test_change_items_without_change_and_unscorable_items() -> None:
     assert J.score_item("change", base | {"no_change": True}, none, None, 2, ident)["score"] == 1
     assert J.score_item("change", base | {"unchanged": ["Sinus rhythm"]}, none, None, 2, ident)["score"] == 1
     assert J.score_item("change", base | {"no_change": True, "new": ["Afib"]}, none, None, 2, ident)["score"] == 0
+    # per-image findings next to "no change" or a stated most recent ECG are not unplaced and cost nothing
+    by_image = {"1": ["Sinus rhythm"], "2": ["Sinus rhythm"]}
+    s = J.score_item("change", base | {"no_change": True, "by_image": by_image}, none, None, 2, ident)
+    assert (s["score"], s["unplaced"]) == (1, 0)
+    s = J.score_item("change", base | {"most_recent_image": 2, "by_image": by_image}, none, None, 2, ident)
+    assert s["unplaced"] == 0
+    # same findings on both ECGs but no order and different per-image findings: not a "no change" answer
+    mixed = base | {"unchanged": ["LBBB"], "by_image": {"1": ["Afib"], "2": ["Sinus rhythm"]}}
+    assert J.score_item("change", mixed, none, None, 2, ident)["score"] == 0
     odd = {"new": ["A label with no ontology term"], "resolved": [], "intervals": [], "no_change": False}
     s = J.score_item("change", base, odd, None, 2, lambda t: [])
     assert s["unscorable"] and np.isnan(s["score"])

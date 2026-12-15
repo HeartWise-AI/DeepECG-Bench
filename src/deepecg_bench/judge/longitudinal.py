@@ -356,9 +356,12 @@ def score_item(
     pred_iv = {(i["measure"], i["direction"]) for i in reading["interval_changes"]}
     ref_terms = {f: terms(v) for f, v in _names(ref).items()}
     ref_iv = _intervals_ref(ref)
-    unplaced = sum(len(v) for v in reading["by_image"].values())
+    # findings without a time order: only when the answer gives neither a most recent ECG nor "no change" (the reader
+    # also lists each ECG's findings when it does; those are not unplaced)
+    timeless = reading["most_recent_image"] == NOT_STATED and not reading["no_change"]
+    unplaced = sum(len(v) for v in reading["by_image"].values()) if timeless else 0
     says_none = not reading["new"] and not reading["resolved"] and not pred_iv
-    claims_no_change = says_none and (reading["no_change"] or bool(reading["unchanged"])) and unplaced == 0
+    claims_no_change = says_none and (reading["no_change"] or (bool(reading["unchanged"]) and unplaced == 0))
     if ref.get("no_change"):
         s = {
             "tp": 0,

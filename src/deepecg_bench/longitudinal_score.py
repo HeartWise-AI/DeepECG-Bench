@@ -532,6 +532,13 @@ def score_item(
     elif question_type == "ischemia":
         acute = acute_answer(answer)
         out.update(parsed=acute is not None, score=float(acute is not None and acute == bool(reference["acute"])))
+    elif question_type == "newischemia":
+        new = acute_answer(answer)  # "new" against "already present / old"; a reference with new=None is not scored
+        truth = reference.get("new")
+        out.update(parsed=new is not None, score=None if truth is None else float(new is not None and new == truth))
+        stamp_new = None if stamp_reference is None else bool(stamp_reference.get("new"))  # no ST finding: not new
+        if stamp_new is not None and truth is not None and stamp_new != truth:
+            out["flip"] = float(new is not None and new == stamp_new)
     elif question_type == "sequence":
         order = order_answer(answer, n_images)
         ref_order = [int(i) for i in reference["order"]]
@@ -588,6 +595,8 @@ METRICS = [
     ("change", "unplaced_findings", "unplaced", "findings named on an image the answer does not place in time (mean)"),
     ("change", "flip_rate", "flip", "condition D: agrees better with the stamps than with the true order"),
     ("ischemia", "accuracy", "score", "new acute ischemia against an old pattern (angiography verdict)"),
+    ("newischemia", "accuracy", "score", "new ischemic finding against one already present (labels)"),
+    ("newischemia", "flip_rate", "flip", "condition D: the verdict follows the stamps"),
     ("sequence", "exact_order", "exact", "the order of all images is right"),
     ("sequence", "pair_order", "concordance", "share of image pairs in the right order"),
     ("sequence", "names_change", "names_change", "the answer names the irreversible change"),
@@ -665,14 +674,16 @@ def summarise(items: pd.DataFrame, name: str, replicates: int | None = None) -> 
 
 
 def floor_answers(questions: pd.DataFrame) -> pd.Series:
-    """Constant answers: 'No significant change.', 'No new acute ischemia: an old pattern.', and images in the order
-    shown (never the true order: a sequence is never shown in order)."""
+    """Constant answers: 'No significant change.', 'No new acute ischemia: an old pattern.', 'The ischemic pattern was
+    already present on the earlier ECG.', and images in the order shown (never the true order: a sequence is never
+    shown in order)."""
     out = {}
     for q in questions.itertuples(index=False):
         n = len(json.loads(str(q.ecg_ids)))
         out[str(q.qa_id)] = {
             "change": "No significant change.",
             "ischemia": "No new acute ischemia: an old pattern.",
+            "newischemia": "The ischemic pattern was already present on the earlier ECG.",
             "sequence": "Chronological order: " + ", ".join(f"Image {k}" for k in range(1, n + 1)) + ".",
         }[str(q.question_type)]
     return pd.Series(out)

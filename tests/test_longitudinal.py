@@ -153,6 +153,29 @@ def test_cli_writes_parquet_and_prints_aggregates(
     table.to_parquet(src)
     assert L.main(["--table", str(src), "--output", str(out)]) == 0
     stats = json.loads(capsys.readouterr().out)
-    assert stats["items"] == {"change": 4, "ischemia": 1, "sequence": 1}
+    assert stats["items"] == {"change": 4, "ischemia": 1, "newischemia": 1, "sequence": 1}
     assert stats["pool_ecgs"] == 1 and stats["acs_with_any_earlier_ecg"] == 1
-    assert len(pd.read_parquet(out)) == stats["rows"] == 6 * 8
+    assert len(pd.read_parquet(out)) == stats["rows"] == 7 * 8
+
+
+def test_newischemia_uses_st_findings_only(table: pd.DataFrame) -> None:
+    q4 = items(L.build(table), "newischemia")
+    # P2: inferior Q waves on E21 and E22 do not count; E23 adds anterior ST elevation to them -> new
+    assert len(q4) == 1 and q4.patient_id.iloc[0] == "P2"
+    ref = json.loads(q4.reference.iloc[0])
+    assert ref == {"new": True, "new_ischemic": ["ST elevation (anterior - V3-V4)"], "already_present": []}
+    assert q4.generated_answer.iloc[0].startswith("New ischemic pattern, not present on the earlier ECG")
+    assert "Q waves" not in q4.prompt.iloc[0] and "ST elevation or ST depression" in q4.prompt.iloc[0]
+    st = "ST depression (lateral - I, avL, V5-V6)"
+    old = L.build(pd.DataFrame([ecg("P8", "E81", "2020-01-01", st), ecg("P8", "E82", "2020-06-01", st)]))
+    assert json.loads(items(old, "newischemia").reference.iloc[0]) == {
+        "new": False,
+        "new_ischemic": [],
+        "already_present": [st],
+    }
+    mixed = L.build(pd.DataFrame([ecg("P7", "E71", "2020-01-01", st), ecg("P7", "E72", "2020-06-01", st, "Acute MI")]))
+    assert items(mixed, "newischemia").empty
+    # under D a reader who trusts the swapped stamps sees the new finding disappear: no ST finding on "the later ECG"
+    new = L.build(pd.DataFrame([ecg("P9", "E91", "2020-01-01"), ecg("P9", "E92", "2020-06-01", st)]))
+    d = new[(new.question_type == "newischemia") & (new.condition == "D")].iloc[0]
+    assert json.loads(d.reference_if_stamps_followed)["new"] is None

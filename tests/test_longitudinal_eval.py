@@ -345,4 +345,4 @@ def test_floor_and_cli(table, tmp_path):  # noqa: F811
         ]
     )
     summary = pd.read_csv(tmp_path / "out" / "longitudinal_summary.csv")
-    assert set(summary.question_type) == {"change", "ischemia", "sequence"}
+    assert set(summary.question_type) == {"change", "ischemia", "newischemia", "sequence"}

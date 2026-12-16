@@ -1,7 +1,8 @@
 """Score answers to longitudinal questions (change, ischemia, sequence) per timestamp condition and layout.
 
-Rule-based reader: a quick offline check, not used for the reported results. The reported results use an LLM
-judge (added in a separate change) that reuses this module's bootstrap summary.
+Rule-based reader: a quick offline check, not used for the reported results. The reported results use the LLM
+judge (``deepecg-bench longitudinal judge``, :mod:`deepecg_bench.judge.longitudinal`), which reuses this
+module's bootstrap summary.
 
 Item scores
 - change: the answer's (new | resolved, finding) pairs and interval changes against the reference's, set F1 (1.0 when

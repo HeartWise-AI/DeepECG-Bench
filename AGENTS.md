@@ -56,7 +56,6 @@ These rules apply to people and AI agents (Claude Code, Codex, Cursor…) workin
 
 - **Datasets**:
   - Never overwrite a dataset file: write a new versioned file next to it, and update its Notion Original Datasets entry (`heartwise-dataset-update`).
-  - Datasets live in `/media/data1/datasets/<group>/<NAME>/` with a README; models in `/media/data1/models/<family>/`. Check for an existing copy before making one.
 - **Never put PHI, patient identifiers, credentials or tokens** in git, Notion, Slack or agent memory.
 - **Long or multi-session work** keeps a `HANDOFF.md` mirrored to a Notion page under the project home.
 - Give times in Eastern time (America/Toronto).

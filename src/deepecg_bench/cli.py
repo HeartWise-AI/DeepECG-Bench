@@ -688,7 +688,9 @@ def build_parser() -> argparse.ArgumentParser:
     lp.add_argument("--ids", help="table with a qa_id column: these questions only")
     _add_json(lp)
     lp.set_defaults(func=cmd_longitudinal_pages)
-    ls = lsub.add_parser("score", help="score answers to longitudinal questions")
+    ls = lsub.add_parser(
+        "score", help="rule-based scoring of longitudinal answers (quick check; not used for the reported results)"
+    )
     ls.add_argument("--questions", required=True, help="the longitudinal questions file (with references)")
     ls.add_argument("--answers", help="qa_id, answer_text (parquet or CSV)")
     ls.add_argument("--floor", action="store_true", help="score the constant answers instead of --answers")

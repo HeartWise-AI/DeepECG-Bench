@@ -584,7 +584,8 @@ def score_items(questions: pd.DataFrame, answers: pd.Series) -> pd.DataFrame:
                 **s,
             }
         )
-    return pd.DataFrame(rows)
+    items: pd.DataFrame = pd.DataFrame(rows)  # typed: newer pandas-stubs type the constructor as Any
+    return items
 
 
 #: (question type, metric, item column or "micro_f1", description)
@@ -692,7 +693,8 @@ def floor_answers(questions: pd.DataFrame) -> pd.Series:
             "newischemia": "The ischemic pattern was already present on the earlier ECG.",
             "sequence": "Chronological order: " + ", ".join(f"Image {k}" for k in range(1, n + 1)) + ".",
         }[str(q.question_type)]
-    return pd.Series(out)
+    answers: pd.Series = pd.Series(out)
+    return answers
 
 
 def left_out_findings(questions: Iterable[str]) -> int:

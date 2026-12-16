@@ -107,4 +107,5 @@ def write_images(questions: pd.DataFrame, data: str | Path, out: str | Path) -> 
                 "images": json.dumps([f"{key}/{n}" for n in names]),
             }
         )
-    return pd.DataFrame(rows, columns=list(QUESTION_COLUMNS))
+    run: pd.DataFrame = pd.DataFrame(rows, columns=list(QUESTION_COLUMNS))  # typed: newer pandas-stubs give Any
+    return run

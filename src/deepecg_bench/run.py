@@ -21,7 +21,7 @@ import numpy.typing as npt
 import pandas as pd
 
 from .inputs import InputSource
-from .models import Answer, Classifier, Generator
+from .models import Answer, Classifier, Generator, MultiECGGenerator
 from .provenance import environment
 
 #: Rows kept in memory before a chunk is written (classifiers are cheap to recompute; generators are not).
@@ -96,7 +96,7 @@ class RunStore:
 
 
 def _write_manifest(
-    out: Path, model: Classifier | Generator, source: InputSource, shard: tuple[int, int], n: int
+    out: Path, model: Classifier | Generator | MultiECGGenerator, source: InputSource, shard: tuple[int, int], n: int
 ) -> None:
     manifest = {
         "model": model.name,
@@ -153,7 +153,7 @@ def run_classifier(
 
 
 def run_generator(
-    model: Generator,
+    model: Generator | MultiECGGenerator,
     source: InputSource,
     out: str | Path,
     *,
@@ -161,7 +161,9 @@ def run_generator(
     shard: tuple[int, int] = (0, 1),
     flush_rows: int = GENERATOR_FLUSH_ROWS,
 ) -> int:
-    """Answer the questions of this shard that have no answer yet. Returns the number asked in this call."""
+    """Answer the questions of this shard that have no answer yet. Returns the number asked in this call.
+
+    Questions about several ECGs (``Question.ecg_ids``) go to ``model.answer_multi``; the others to ``model.answer``."""
     store = RunStore(out, "qa_id")
     questions = {q.qa_id: q for q in source.questions(qa_ids)}
     mine = shard_of(list(questions), shard)
@@ -170,9 +172,19 @@ def run_generator(
     todo = [questions[q] for q in mine if q not in done]
     buffer: list[dict[str, Any]] = []
     for batch in batches(todo, model.batch_size):
-        ecgs = sorted({q.ecg_id for q in batch})
-        records = dict(zip(ecgs, source.records(ecgs, model.needs), strict=True))
-        answers: list[Answer] = model.answer([(q, records[q.ecg_id]) for q in batch])
+        answers: list[Answer]
+        if any(q.ecg_ids for q in batch):
+            if not all(q.ecg_ids for q in batch) or not isinstance(model, MultiECGGenerator):
+                raise TypeError(f"{model.name}: questions about several ECGs need a MultiECGGenerator (answer_multi)")
+            ids = sorted({e for q in batch for e in q.ecg_ids})
+            by_id = dict(zip(ids, source.records(ids, model.needs), strict=True))
+            answers = model.answer_multi([(q, [by_id[e] for e in q.ecg_ids]) for q in batch])
+        else:
+            if not isinstance(model, Generator):
+                raise TypeError(f"{model.name} answers only questions about several ECGs")
+            ecgs = sorted({q.ecg_id for q in batch})
+            records = dict(zip(ecgs, source.records(ecgs, model.needs), strict=True))
+            answers = model.answer([(q, records[q.ecg_id]) for q in batch])
         if len(answers) != len(batch):
             raise ValueError(f"{model.name}.answer returned {len(answers)} answers for {len(batch)} questions")
         for q, a in zip(batch, answers, strict=True):

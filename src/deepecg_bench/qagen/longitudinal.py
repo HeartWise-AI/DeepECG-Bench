@@ -9,6 +9,11 @@ Three question types, built from the 77-class labels and the MUSE intervals of E
             the baseline.
   sequence  (Q3) Two to four shuffled ECGs of a patient with an irreversible change (new Q waves, pacing, new bundle
             branch block): put them in chronological order and describe what changed.
+  newischemia (Q4) The pairs of Q1 whose later ECG has an ST finding (ST elevation, ST depression, acute MI; Q waves
+            are left out: they mark a past infarct, and their labels come and go): is it new, or was it already
+            present on the earlier ECG? From the labels, not angiography (user decision 2026-12-15): "new" when at
+            least one such finding is new and none was already present, "already present" when at least one is on
+            both ECGs and none is new; pairs with both, or with none on the later ECG, are left out.
 
 Every item is written under four timestamp conditions and two image layouts:
 
@@ -19,8 +24,9 @@ Every item is written under four timestamp conditions and two image layouts:
   layouts: ``separate`` (one image per ECG) and ``side_by_side`` (one image, ECGs left to right)
 
 Days count from the patient's first ECG in the input table. Real dates are read only to compute them and are never
-written out. Under D the reference answer still follows the true order. ``answer_if_stamps_followed`` is the answer
-of a reader who trusts the stamps, so the flip rate is the share of model answers that match it.
+written out. Under D the reference answer still follows the true order. ``answer_if_stamps_followed`` (text) and
+``reference_if_stamps_followed`` (structured, as ``reference``) are the answer of a reader who trusts the stamps, so the
+flip rate is the share of model answers that match it.
 
 Input: one row per ECG with ``ecg_id``, ``patient_id``, ``acquired_at`` (datetime), the 77 label columns, the MUSE
 interval columns and ``acs_condition_is_acute``, plus an optional boolean ``in_benchmark``. Rows with
@@ -71,6 +77,8 @@ DESCRIPTORS = frozenset(
 )
 FINDINGS = tuple(p for p in ECG_PATTERNS if p not in DESCRIPTORS)
 ISCHEMIC = tuple(p for p in DEEPECG_CATEGORIES["INFARCT, ISCHEMIA"] if p in FINDINGS)
+#: Findings of Q4: the ischemic findings without Q waves.
+ST_ISCHEMIC = tuple(p for p in ISCHEMIC if not p.startswith("Q wave"))
 #: Changes that do not revert, so their first appearance fixes the order of a sequence.
 IRREVERSIBLE = tuple(
     p
@@ -91,6 +99,12 @@ PROMPTS = {
         "{intro} The later ECG was recorded before a coronary angiography. Compared with the earlier ECG, does it show "
         "new acute ischemia, or an old (pre-existing) pattern?",
         "{intro} Is the ischemic pattern on the later ECG new and acute, or was it already present on the earlier ECG?",
+    ],
+    "newischemia": [
+        "{intro} Does the later ECG show a new ischemic pattern (ST elevation or ST depression) that was not present "
+        "on the earlier ECG, or was its ischemic pattern already present?",
+        "{intro} Compare the later ECG with the earlier one. Is the ischemic pattern on the later ECG (ST elevation or "
+        "ST depression) new, or was it already present on the earlier ECG?",
     ],
     "sequence": [
         "{intro} Put the ECGs in chronological order (earliest first) and describe how the tracing changed over time.",
@@ -186,6 +200,29 @@ def ischemia_text(ref: dict[str, Any]) -> str:
     return " ".join(parts)
 
 
+def newischemia(earlier: pd.Series, later: pd.Series) -> dict[str, Any]:
+    """Structured Q4 reference over ``ST_ISCHEMIC``: ``new`` True (a finding is new, none already present), False
+    (one is on both ECGs, none new) or None (both, or none on the later ECG: not a Q4 item)."""
+    both = known(earlier, ST_ISCHEMIC) & known(later, ST_ISCHEMIC)
+    before, after = set(present(earlier, ST_ISCHEMIC)) & both, set(present(later, ST_ISCHEMIC)) & both
+    new = [name(p) for p in ST_ISCHEMIC if p in after - before]
+    old = [name(p) for p in ST_ISCHEMIC if p in after & before]
+    verdict = True if new and not old else False if old and not new else None
+    return {"new": verdict, "new_ischemic": new, "already_present": old}
+
+
+def newischemia_text(ref: dict[str, Any]) -> str:
+    if ref["new"] is True:
+        return "New ischemic pattern, not present on the earlier ECG: " + "; ".join(ref["new_ischemic"]) + "."
+    if ref["new"] is False:
+        return "Already present on the earlier ECG (old pattern): " + "; ".join(ref["already_present"]) + "."
+    if ref["new_ischemic"] and ref["already_present"]:
+        return (
+            "New: " + "; ".join(ref["new_ischemic"]) + ". Already present: " + "; ".join(ref["already_present"]) + "."
+        )
+    return "No new ischemic pattern on the later ECG: no ST finding."
+
+
 def story(rows: Sequence[pd.Series], images: Sequence[int]) -> str:
     """Chronological order of the images and the changes from each ECG to the next."""
     lines = ["Chronological order: " + ", ".join(f"Image {i}" for i in images) + "."]
@@ -215,6 +252,9 @@ class Item:
         if self.kind == "ischemia":
             ref = ischemia(ecgs[0], ecgs[1], bool(self.acute))
             return ref, ischemia_text(ref)
+        if self.kind == "newischemia":
+            ref = newischemia(ecgs[0], ecgs[1])
+            return ref, newischemia_text(ref)
         images = [self.shown.index(p) + 1 for p in order]
         return {"order": images, "irreversible": name(str(self.irreversible))}, story(ecgs, images)
 
@@ -278,6 +318,8 @@ def collect(
             prior = _prior(group, k, min_gap_days)
             if prior is not None:
                 items.append(Item("change", str(pid), [prior, index]))
+                if newischemia(prior, index)["new"] is not None:
+                    items.append(Item("newischemia", str(pid), [prior, index]))
             acute = _num(index, "acs_condition_is_acute")
             baseline = _prior(group, k, baseline_gap_days)
             if acute is not None and baseline is not None:
@@ -344,9 +386,9 @@ def rows(items: Sequence[Item], seed: int = SEED) -> Iterator[dict[str, Any]]:
             days = _stamped_days(item, condition)
             if condition == "D" and days is not None:
                 by_stamp = sorted(range(len(days)), key=lambda i: (days[i], i))
-                _, stamp_answer = item.reference([item.shown[i] for i in by_stamp])
+                stamp_ref, stamp_answer = item.reference([item.shown[i] for i in by_stamp])
             else:
-                stamp_answer = answer
+                stamp_ref, stamp_answer = ref, answer
             for layout in LAYOUTS:
                 yield {
                     "qa_id": f"LQ_{item.kind}_{key}_{condition}_{layout}",
@@ -361,6 +403,7 @@ def rows(items: Sequence[Item], seed: int = SEED) -> Iterator[dict[str, Any]]:
                     "generated_answer": answer,
                     "reference": json.dumps(ref),
                     "answer_if_stamps_followed": stamp_answer,
+                    "reference_if_stamps_followed": json.dumps(stamp_ref),
                     "uses_pool_ecg": not all(bool(r["in_benchmark"]) for r in shown_rows),
                 }
 
@@ -404,6 +447,9 @@ def summary(table: pd.DataFrame, qa: pd.DataFrame) -> dict[str, Any]:
         ),
         "ischemia_acute_share": round(
             sum(r["acute"] for r in refs.get("ischemia", [])) / max(len(refs.get("ischemia", [])), 1), 3
+        ),
+        "newischemia_new_share": round(
+            sum(bool(r["new"]) for r in refs.get("newischemia", [])) / max(len(refs.get("newischemia", [])), 1), 3
         ),
         "items_using_pool_ecgs": int(one["uses_pool_ecg"].sum()) if len(qa) else 0,
     }

@@ -28,6 +28,12 @@ with --json; the exit code is 1 when a check fails.
     deepecg-bench card     --results DIR [--run DIR] [--judge DIR] [--lexical DIR] --out DIR
     deepecg-bench skill install (--agent claude|copilot|gemini|agents [--user] | --to DIR)
     deepecg-bench skill path
+
+Longitudinal questions (several ECGs of one patient; proposed add-on):
+
+    deepecg-bench longitudinal pages --questions Q.parquet --data DIR --out IMAGES --run-file RUN.parquet [--ids FILE]
+    deepecg-bench run --model M --data DIR --questions RUN.parquet --images IMAGES --out DIR
+    deepecg-bench longitudinal score --questions Q.parquet (--answers A | --floor) --name NAME --out DIR
 """
 
 from __future__ import annotations
@@ -223,7 +229,7 @@ def cmd_run(args: argparse.Namespace) -> None:
 
     kwargs = dict(kv.split("=", 1) for kv in args.model_arg or [])
     model = load_model(args.model, **kwargs)
-    source = WFDBSource(args.data, pages=args.pages)
+    source = WFDBSource(args.data, pages=args.pages, questions=args.questions, images=args.images)
     k, n = (int(x) for x in args.shard.split("/"))
     subset = _subset_ecgs(args.set)
     if isinstance(model, Classifier):
@@ -246,7 +252,7 @@ def cmd_collect(args: argparse.Namespace) -> None:
     first = next((out / "chunks").glob("chunk_*.parquet"), None)
     if first is None:
         raise SystemExit(f"no output chunks in {out / 'chunks'}")
-    source = WFDBSource(args.data)
+    source = WFDBSource(args.data, questions=args.questions)
     subset = _subset_ecgs(args.set)
     if "qa_id" in pd.read_parquet(first).columns:
         expected = (
@@ -415,6 +421,69 @@ def cmd_skill_path(args: argparse.Namespace) -> None:
     print(skill_source() / "SKILL.md")
 
 
+def cmd_longitudinal_pages(args: argparse.Namespace) -> None:
+    from .longitudinal_pages import write_images
+
+    questions = pd.read_parquet(args.questions)
+    if args.ids:
+        keep = set(pd.read_csv(args.ids, dtype=str)["qa_id"])
+        questions = questions[questions["qa_id"].isin(keep)]
+    run_file = write_images(questions, args.data, args.out)
+    Path(args.run_file).parent.mkdir(parents=True, exist_ok=True)
+    run_file.to_parquet(args.run_file, index=False)
+    images = run_file["images"].map(json.loads).explode().nunique()
+    payload = {
+        "command": "longitudinal pages",
+        "ok": True,
+        "questions": len(run_file),
+        "distinct_images": int(images),
+        "run_file": args.run_file,
+        "images": args.out,
+    }
+    if args.json:
+        _json(payload)
+    else:
+        print(f"{len(run_file):,} questions, {images:,} distinct images in {args.out}; run file {args.run_file}")
+
+
+def cmd_longitudinal_score(args: argparse.Namespace) -> None:
+    from .longitudinal_score import floor_answers, score_items, summarise
+
+    questions = pd.read_parquet(args.questions)
+    if args.floor:
+        answers = floor_answers(questions)
+    else:
+        answers = _answers(args.answers)
+        questions = questions[questions["qa_id"].isin(set(answers.index))]
+    items = score_items(questions, answers)
+    summary, diffs = summarise(items, args.name, args.replicates)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    items.drop(columns=["patient_id"]).to_parquet(out / "longitudinal_items.parquet", index=False)
+    summary.to_csv(out / "longitudinal_summary.csv", index=False)
+    diffs.to_csv(out / "longitudinal_contrasts.csv", index=False)
+    manifest = {
+        "name": args.name,
+        "questions": file_record(args.questions),
+        "answers": None if args.floor else file_record(args.answers),
+        "environment": environment(),
+    }
+    (out / "longitudinal_manifest.json").write_text(json.dumps(manifest, indent=2))
+    if args.json:
+        _json(
+            {
+                "command": "longitudinal score",
+                "ok": True,
+                "name": args.name,
+                "items": len(items),
+                "summary": summary.to_dict(orient="records"),
+            }
+        )
+        return
+    cols = ["question_type", "metric", "condition", "layout", "n", "estimate", "ci_low", "ci_high", "parsed"]
+    print(summary[cols].round(3).to_string(index=False))
+
+
 def _add_json(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--json", action="store_true", help="print one JSON object (for coding agents)")
 
@@ -465,6 +534,8 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--model-arg", action="append", help="KEY=VALUE passed to the model class (repeatable)")
     r.add_argument("--data", required=True, help="dataset folder in the PhysioNet layout")
     r.add_argument("--pages", help="folder of ECG page images (default: <data>/pages)")
+    r.add_argument("--questions", help="another questions file, e.g. the run file of `longitudinal pages`")
+    r.add_argument("--images", help="folder of the questions' prepared images (the --out of `longitudinal pages`)")
     r.add_argument("--out", required=True)
     r.add_argument("--shard", default="0/1", help="k/n: this process takes identifiers k, k+n, k+2n, ...")
     r.add_argument("--ids", help="table with an ecg_id (classifier) or qa_id (generator) column: run on these only")
@@ -479,6 +550,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--data", required=True)
     c.add_argument("--ids", help="the --ids table of the run, if one was used")
     c.add_argument("--set", help="the --set of the run, if one was used")
+    c.add_argument("--questions", help="the --questions file of the run, if one was used")
     c.add_argument("--heads", help="heads.csv mapping native outputs to benchmark heads (classifiers)")
     _add_json(c)
     c.set_defaults(func=cmd_collect)
@@ -603,6 +675,30 @@ def build_parser() -> argparse.ArgumentParser:
     si.set_defaults(func=cmd_skill_install)
     sp = sk.add_parser("path", help="print the path of the packaged SKILL.md")
     sp.set_defaults(func=cmd_skill_path)
+
+    lg = sub.add_parser("longitudinal", help="questions about several ECGs of one patient (proposed add-on)")
+    lsub = lg.add_subparsers(dest="longitudinal_cmd", required=True)
+    lp = lsub.add_parser("pages", help="stamped images of longitudinal questions, and the run file (needs [render])")
+    lp.add_argument(
+        "--questions", required=True, help="longitudinal questions (python -m deepecg_bench.qagen.longitudinal)"
+    )
+    lp.add_argument("--data", required=True, help="the dataset folder (record_list.csv and pages/)")
+    lp.add_argument("--out", required=True, help="folder for the images")
+    lp.add_argument("--run-file", required=True, help="parquet to write the run file to (only what models may see)")
+    lp.add_argument("--ids", help="table with a qa_id column: these questions only")
+    _add_json(lp)
+    lp.set_defaults(func=cmd_longitudinal_pages)
+    ls = lsub.add_parser(
+        "score", help="rule-based scoring of longitudinal answers (quick check; not used for the reported results)"
+    )
+    ls.add_argument("--questions", required=True, help="the longitudinal questions file (with references)")
+    ls.add_argument("--answers", help="qa_id, answer_text (parquet or CSV)")
+    ls.add_argument("--floor", action="store_true", help="score the constant answers instead of --answers")
+    ls.add_argument("--name", default="model")
+    ls.add_argument("--out", required=True)
+    ls.add_argument("--replicates", type=int)
+    _add_json(ls)
+    ls.set_defaults(func=cmd_longitudinal_score)
     return ap
 
 

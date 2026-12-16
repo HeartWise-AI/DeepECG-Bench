@@ -3,6 +3,9 @@
 - :class:`Classifier`: per-ECG scores. ``predict`` returns one row per record and one column per name in ``outputs``
   (the model's own output names). A ``heads.csv`` table maps outputs to benchmark heads (see :mod:`.run`).
 - :class:`Generator`: free-text answers to questions about an ECG.
+- :class:`MultiECGGenerator`: free-text answers to questions about several ECGs of one patient (longitudinal questions):
+  ``answer_multi`` receives each question with its records, in the order the question names them (Image 1, 2, ...);
+  ``Question.images`` holds the prepared images of the question when the model reads images.
 
 ``card`` describes the model for the run manifest: weights (repository, revision, SHA-256), code pins, licence, and for
 generators the prompt template and decoding settings. Load a model with ``--model package.module:Class``.
@@ -52,7 +55,17 @@ class Generator(Protocol):
     def answer(self, batch: Sequence[tuple[Question, ECGRecord]]) -> list[Answer]: ...
 
 
-def load_model(spec: str, **kwargs: Any) -> Classifier | Generator:
+@runtime_checkable
+class MultiECGGenerator(Protocol):
+    name: str
+    needs: Needs
+    batch_size: int
+    card: Mapping[str, Any]
+
+    def answer_multi(self, batch: Sequence[tuple[Question, Sequence[ECGRecord]]]) -> list[Answer]: ...
+
+
+def load_model(spec: str, **kwargs: Any) -> Classifier | Generator | MultiECGGenerator:
     """Instantiate ``package.module:Class`` with ``kwargs`` and check that it is a Classifier or a Generator.
 
     Like ``python -m``, the current directory is searched too, so a model file next to where you run the command works.
@@ -69,6 +82,6 @@ def load_model(spec: str, **kwargs: Any) -> Classifier | Generator:
         sys.path.insert(0, cwd)
         module = importlib.import_module(module_name)
     model = getattr(module, attr)(**kwargs)
-    if isinstance(model, (Classifier, Generator)):
+    if isinstance(model, (Classifier, Generator, MultiECGGenerator)):
         return model
-    raise TypeError(f"{spec} is neither a Classifier (predict) nor a Generator (answer)")
+    raise TypeError(f"{spec} is neither a Classifier (predict) nor a Generator (answer or answer_multi)")

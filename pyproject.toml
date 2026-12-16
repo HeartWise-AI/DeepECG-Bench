@@ -132,8 +132,13 @@ disable_error_code = ["var-annotated", "assignment", "index", "operator", "arg-t
 
 [[tool.mypy.overrides]]
 # Third-party packages without type information.
-module = ["nltk", "nltk.*", "rouge_score", "rouge_score.*", "wfdb", "wfdb.*", "scipy", "scipy.*"]
+module = ["nltk", "nltk.*", "rouge_score", "rouge_score.*", "wfdb", "wfdb.*", "scipy", "scipy.*", "pyarrow", "pyarrow.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Calls into the scoring helpers (bootstrap, metrics), whose annotations are incomplete.
+module = ["deepecg_bench.longitudinal_score"]
+disallow_untyped_calls = false
 
 [[tool.mypy.overrides]]
 # Calls into the vendored generator, which has no annotations.
@@ -168,6 +173,7 @@ source_modules = [
     "deepecg_bench.labeler",
     "deepecg_bench.report",
     "deepecg_bench.table",
+    "deepecg_bench.longitudinal_score",
 ]
 forbidden_modules = [
     "deepecg_bench.qagen", "deepecg_bench.inputs", "deepecg_bench.models", "deepecg_bench.run", "deepecg_bench.judge",

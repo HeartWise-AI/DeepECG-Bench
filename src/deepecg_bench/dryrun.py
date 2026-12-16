@@ -354,6 +354,13 @@ def dry_run(
         report.add("load", "fail", describe_error(exc))
         report.next = ["fix the error above, then run the dry run again"]
         return report
+    if not isinstance(loaded, (Classifier, Generator)):
+        report.add(
+            "load",
+            "fail",
+            f"{model} answers only questions about several ECGs; the dry run covers one-ECG classifiers and generators",
+        )
+        return report
     generator = isinstance(loaded, Generator) and not isinstance(loaded, Classifier)
     kind = "generator" if generator else "classifier"
     needs = loaded.needs

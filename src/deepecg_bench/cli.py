@@ -452,7 +452,8 @@ def _judge_answers(path: str) -> pd.DataFrame:
     table = _read_answers(path)
     assert table is not None
     cols = ["qa_id", "answer_text"] + (["question"] if "question" in table.columns else [])
-    return table[cols].astype({"answer_text": str})
+    out: pd.DataFrame = table[cols].astype({"answer_text": str})  # typed: newer pandas-stubs give Any
+    return out
 
 
 def _say(payload: dict[str, Any], as_json: bool, text: str) -> None:

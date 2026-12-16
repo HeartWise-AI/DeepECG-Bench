@@ -148,7 +148,7 @@ def reader_question(question: str, days: list[int] | None) -> str:
 def _rows(questions: pd.DataFrame, answers: pd.DataFrame) -> pd.DataFrame:
     """Questions with an answer row, the answer text and the question text the model received."""
     a = answers.drop_duplicates("qa_id", keep="last").set_index("qa_id")
-    q = questions[questions["qa_id"].isin(a.index)].copy()
+    q: pd.DataFrame = questions[questions["qa_id"].isin(a.index)].copy()  # typed: newer pandas-stubs give Any
     q["answer"] = q["qa_id"].map(a["answer_text"]).fillna("").astype(str)
     asked = a["question"] if "question" in a.columns else pd.Series(dtype=str)
     q["asked"] = q["qa_id"].map(asked).fillna(q["prompt"]).astype(str)
@@ -512,14 +512,16 @@ def score(questions: pd.DataFrame, answers: pd.DataFrame, cache: JudgeCache) -> 
                 **s,
             }
         )
-    return pd.DataFrame(rows)
+    items: pd.DataFrame = pd.DataFrame(rows)
+    return items
 
 
 def readers_needed(questions: pd.DataFrame, answers: pd.DataFrame) -> pd.Series:
     """Number of distinct reader calls per reader that the answers need (for cost estimates)."""
     q = _rows(questions, answers)
     q = q[q["answer"].str.strip() != ""]
-    return q.drop_duplicates("key")["reader"].value_counts()
+    counts: pd.Series = q.drop_duplicates("key")["reader"].value_counts()
+    return counts
 
 
 def summarise(items: pd.DataFrame, name: str, replicates: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:

@@ -31,3 +31,11 @@ needs the judge on the new answers: `deepecg-bench judge fill` and `judge score`
 are therefore not expected to equal the published MedGemma-4B results; they are a run of the same model on public
 inputs. With the pages of the dataset folder (the default), the runner gets the same page pixels as in the fidelity
 check (not run again on them here).
+
+## Questions about several ECGs
+
+`answer_multi` answers the longitudinal questions (`deepecg-bench longitudinal pages` writes the run file and the
+stamped images; then `deepecg-bench run --questions RUN.parquet --images IMAGES`). On 32 questions of the 660-item
+longitudinal subset (8 per question type; sequences with 2, 3 and 4 ECGs; conditions A to D; separate images), with the
+inputs of the published longitudinal run (the question's stamped images, on the server), the answers are identical to
+the published longitudinal answers for 32 of 32 questions.

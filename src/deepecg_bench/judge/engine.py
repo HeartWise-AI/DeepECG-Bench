@@ -66,6 +66,17 @@ class Provider(Protocol):
         ...
 
 
+def _prompt(rt: str) -> str:
+    """System prompt of a reader: the paper's readers (``rules``) or the longitudinal ones (``longitudinal``)."""
+    from .rules import PROMPTS
+
+    if rt in PROMPTS:
+        return PROMPTS[rt]
+    from .longitudinal import PROMPTS as LONGITUDINAL
+
+    return LONGITUDINAL[rt]
+
+
 def _is_service_error(err: str | None) -> bool:
     if err is None:
         return False
@@ -117,13 +128,11 @@ class FireworksProvider:
         return list(findings), err
 
     def read(self, rt: str, question: str, answer: str) -> tuple[Any, str | None]:
-        from .rules import PROMPTS
-
         out, err = None, None
         for n in range(self.max_tries):
             self._state.error = None
             try:
-                out = self._judges.chat_json(PROMPTS[rt], {"question": question, "answer": answer}, temperature=0.0)
+                out = self._judges.chat_json(_prompt(rt), {"question": question, "answer": answer}, temperature=0.0)
             except Exception:
                 out = None
             err = self._state.error

@@ -1,7 +1,8 @@
 """Score answers to longitudinal questions (change, ischemia, sequence) per timestamp condition and layout.
 
-Rule-based reader: a quick offline check, not used for the reported results. The reported results use an LLM
-judge (added in a separate change) that reuses this module's bootstrap summary.
+Rule-based reader: a quick offline check, not used for the reported results. The reported results use the LLM
+judge (``deepecg-bench longitudinal judge``, :mod:`deepecg_bench.judge.longitudinal`), which reuses this
+module's bootstrap summary.
 
 Item scores
 - change: the answer's (new | resolved, finding) pairs and interval changes against the reference's, set F1 (1.0 when
@@ -608,15 +609,21 @@ METRICS = [
 ]
 
 
-def summarise(items: pd.DataFrame, name: str, replicates: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+def summarise(
+    items: pd.DataFrame,
+    name: str,
+    replicates: int | None = None,
+    measures: list[tuple[str, str, str, str]] | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Estimates with 95% intervals per question type, metric, condition and layout; and paired condition
-    differences (A-C, A-B, B-C, D-C, D-A) and layout differences (side by side - separate) on the same draws."""
+    differences (A-C, A-B, B-C, D-C, D-A) and layout differences (side by side - separate) on the same draws.
+    ``measures``: (question type, metric, item column or "micro_f1", description); default ``METRICS``."""
     tasks = load_tasks()
     boot = ClusterBootstrap(items["patient_id"], replicates or tasks["bootstrap"]["replicates"], tasks["seed"])
     rows, reps = [], {}
     for (qtype, cond, layout), g in items.groupby(["question_type", "condition", "layout"]):
         weights = boot.weights(g["patient_id"])
-        for mtype, metric, col, _ in METRICS:
+        for mtype, metric, col, _ in measures or METRICS:
             if mtype != qtype or (col not in g.columns and col != "micro_f1"):
                 continue
             if col == "micro_f1":

@@ -34,6 +34,7 @@ Longitudinal questions (several ECGs of one patient; proposed add-on):
     deepecg-bench longitudinal pages --questions Q.parquet --data DIR --out IMAGES --run-file RUN.parquet [--ids FILE]
     deepecg-bench run --model M --data DIR --questions RUN.parquet --images IMAGES --out DIR
     deepecg-bench longitudinal score --questions Q.parquet (--answers A | --floor) --name NAME --out DIR
+    deepecg-bench longitudinal judge estimate|fill|score --questions Q.parquet --answers A --cache DIR [--name --out]
 """
 
 from __future__ import annotations
@@ -446,6 +447,74 @@ def cmd_longitudinal_pages(args: argparse.Namespace) -> None:
         print(f"{len(run_file):,} questions, {images:,} distinct images in {args.out}; run file {args.run_file}")
 
 
+def _judge_answers(path: str) -> pd.DataFrame:
+    """qa_id, answer_text and, if present, question (the exact text the model received); texts kept as written."""
+    table = _read_answers(path)
+    assert table is not None
+    cols = ["qa_id", "answer_text"] + (["question"] if "question" in table.columns else [])
+    out: pd.DataFrame = table[cols].astype({"answer_text": str})  # typed: newer pandas-stubs give Any
+    return out
+
+
+def _say(payload: dict[str, Any], as_json: bool, text: str) -> None:
+    if as_json:
+        _json({"ok": True, **payload})
+    else:
+        print(text)
+
+
+def cmd_longitudinal_judge(args: argparse.Namespace) -> None:
+    from .judge.cache import JudgeCache
+    from .judge.longitudinal import fill, readers_needed, score, summarise
+
+    questions = pd.read_parquet(args.questions)
+    answers = _judge_answers(args.answers)
+    if args.action == "fill":
+        Path(args.cache[-1]).mkdir(parents=True, exist_ok=True)
+    cache = JudgeCache.load(*args.cache)
+    if args.action == "estimate":
+        need = readers_needed(questions, answers)
+        _say(
+            {"command": "longitudinal judge estimate", "distinct_readings": {k: int(v) for k, v in need.items()}},
+            args.json,
+            f"distinct readings needed: {dict(need)}",
+        )
+        return
+    if args.action == "fill":
+        from .judge.engine import FireworksProvider
+
+        made, texts, errors = fill(questions, answers, cache, args.cache[-1], FireworksProvider(), args.workers)
+        _say(
+            {"command": "longitudinal judge fill", "readings": made, "texts": texts, "errors": errors},
+            args.json,
+            f"readings made {made:,}, texts extracted {texts:,}, calls with an error {errors:,}",
+        )
+        return
+    if not args.out or not args.name:
+        raise SystemExit("score needs --out and --name")
+    items = score(questions, answers, cache)
+    summary, diffs = summarise(items, args.name, args.replicates)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    items.drop(columns=["patient_id"]).to_parquet(out / "judge_items.parquet", index=False)
+    summary.to_csv(out / "judge_summary.csv", index=False)
+    diffs.to_csv(out / "judge_contrasts.csv", index=False)
+    manifest = {
+        "name": args.name,
+        "questions": file_record(args.questions),
+        "answers": file_record(args.answers),
+        "cache": [str(c) for c in args.cache],
+        "items": len(items),
+        "invalid_readings": int(items.invalid.sum()),
+    }
+    (out / "judge_manifest.json").write_text(json.dumps(manifest, indent=2))
+    _say(
+        {"command": "longitudinal judge score", **manifest, "out": str(out)},
+        args.json,
+        f"scored {len(items):,} answers -> {out}",
+    )
+
+
 def cmd_longitudinal_score(args: argparse.Namespace) -> None:
     from .longitudinal_score import floor_answers, score_items, summarise
 
@@ -688,9 +757,7 @@ def build_parser() -> argparse.ArgumentParser:
     lp.add_argument("--ids", help="table with a qa_id column: these questions only")
     _add_json(lp)
     lp.set_defaults(func=cmd_longitudinal_pages)
-    ls = lsub.add_parser(
-        "score", help="rule-based scoring of longitudinal answers (quick check; not used for the reported results)"
-    )
+    ls = lsub.add_parser("score", help="rule-based scoring (quick check; reported results use `longitudinal judge`)")
     ls.add_argument("--questions", required=True, help="the longitudinal questions file (with references)")
     ls.add_argument("--answers", help="qa_id, answer_text (parquet or CSV)")
     ls.add_argument("--floor", action="store_true", help="score the constant answers instead of --answers")
@@ -699,6 +766,17 @@ def build_parser() -> argparse.ArgumentParser:
     ls.add_argument("--replicates", type=int)
     _add_json(ls)
     ls.set_defaults(func=cmd_longitudinal_score)
+    lj = lsub.add_parser("judge", help="LLM judge of longitudinal answers (fill needs FIREWORKS_API_KEY)")
+    lj.add_argument("action", choices=["estimate", "fill", "score"], help="estimate calls, call the judge, or score")
+    lj.add_argument("--questions", required=True, help="the longitudinal questions file (with references)")
+    lj.add_argument("--answers", required=True, help="qa_id, answer_text[, question] (parquet or CSV)")
+    lj.add_argument("--cache", action="append", required=True, help="judge cache folder(s); fill appends to the last")
+    lj.add_argument("--name", help="model name (score)")
+    lj.add_argument("--out", help="output folder (score)")
+    lj.add_argument("--workers", type=int, default=8)
+    lj.add_argument("--replicates", type=int)
+    lj.add_argument("--json", action="store_true", help="print one JSON object (for coding agents)")
+    lj.set_defaults(func=cmd_longitudinal_judge)
     return ap
 
 

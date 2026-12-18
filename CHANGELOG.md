@@ -19,6 +19,20 @@ ground-truth files) and `tasks_hash` (`tasks.yaml`); a change to either is liste
   layouts (separate images, side by side). Days count from the patient's first ECG; dates are never written out.
   ECGs marked `in_benchmark=False` (for example earlier test-pool ECGs) serve only as priors. The released pairs,
   `gt_hash` and `tasks_hash` do not change.
+- `deepecg-bench longitudinal judge score` also writes the sequence results by number of ECGs
+  (`judge_sequence_by_n.csv`: 2, 3, 4 and 3-4 ECGs per condition and layout, same patient-cluster draws as the
+  summary; `judge_sequence_by_n_contrasts.csv`: A - C, B - C and D - C on 3-4 ECGs). The generator never shows a
+  sequence in its true order, so every 2-ECG sequence has the answer "Image 2, Image 1"; claims about ordering without
+  days rest on the 3-4 ECG rows.
+- `deepecg-bench longitudinal subset --data DIR --out FILE` draws the 660-item evaluation subset of the article again
+  from the released files (`longitudinal/longitudinal_questions.parquet` in its released row order and `ecg_type` of
+  `metadata.csv`); the result equals the released `longitudinal/longitudinal_subset.csv` row for row.
+- `reproduce/reproduce.py --steps longitudinal` recomputes every longitudinal result of the article from the
+  authors' inference package (`longitudinal/`: answers of every run and the judge cache), offline;
+  `reproduce/check.py` compares the summaries, contrasts, sequence results by number of ECGs and the subset with
+  `reproduce/expected/longitudinal_*`.
+- The GEM-7B and MedGemma-4B runners answer questions about several ECGs (`answer_multi`), with the prompt layout of
+  the published longitudinal run.
 
 ### Generative set
 - The list of the 1,000 ECGs of the generative set (5,497 questions, `generative_1k`) is part of the package:

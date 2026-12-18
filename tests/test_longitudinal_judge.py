@@ -256,6 +256,12 @@ def test_fill_once_then_score_offline(qa: pd.DataFrame, tmp_path: Path) -> None:
     acc = summary[(summary.question_type == "newischemia") & (summary.metric == "accuracy")]
     assert set(acc.condition) == {"A", "B", "C", "D"} and (acc.estimate == 1).all()
     assert {"A - C", "B - C", "D - C"} <= set(contrasts.contrast)
+    seq, seq_diffs = J.sequence_by_n(items, qa, "fake", replicates=20)
+    n_ecgs = qa[qa.question_type == "sequence"].ecg_ids.map(lambda e: len(json.loads(e)))
+    groups = {str(n) for n in n_ecgs} | ({"3-4"} if (n_ecgs >= 3).any() else set())
+    assert set(seq.ecgs) == groups and set(seq.metric) == {"exact_order", "pair_order"}
+    assert (seq.n > 0).all() and seq.estimate.between(0, 1).all()
+    assert set(seq_diffs.contrast) <= {"A - C", "B - C", "D - C"}
 
 
 def test_cli_estimate_and_score(qa: pd.DataFrame, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -274,6 +280,13 @@ def test_cli_estimate_and_score(qa: pd.DataFrame, tmp_path: Path, capsys: pytest
           "--replicates", "20", "--json"])  # fmt: skip
     printed = json.loads(capsys.readouterr().out)
     assert printed["items"] == len(qa) and printed["invalid_readings"] == 0
-    for f in ("judge_items.parquet", "judge_summary.csv", "judge_contrasts.csv", "judge_manifest.json"):
+    for f in (
+        "judge_items.parquet",
+        "judge_summary.csv",
+        "judge_contrasts.csv",
+        "judge_manifest.json",
+        "judge_sequence_by_n.csv",
+        "judge_sequence_by_n_contrasts.csv",
+    ):
         assert (out / f).exists()
     assert "patient_id" not in pd.read_parquet(out / "judge_items.parquet").columns

@@ -36,6 +36,26 @@ CHECKS = {
         ["questions"]
         + [f"{m}{s}" for m in ("rouge1", "rouge2", "rougeL", "bleu4", "meteor") for s in ("", "_lo", "_hi")],
     ),
+    "longitudinal_summary.csv": (
+        "longitudinal/*/judge_summary.csv",
+        ["model", "question_type", "metric", "condition", "layout"],
+        ["n", "estimate", "ci_low", "ci_high", "valid_replicates", "parsed"],
+    ),
+    "longitudinal_contrasts.csv": (
+        "longitudinal/*/judge_contrasts.csv",
+        ["model", "question_type", "metric", "contrast", "layout"],
+        ["estimate", "ci_low", "ci_high", "valid_replicates", "p_value"],
+    ),
+    "longitudinal_sequence_by_n.csv": (
+        "longitudinal/*/judge_sequence_by_n.csv",
+        ["model", "condition", "layout", "ecgs", "metric"],
+        ["n", "estimate", "ci_low", "ci_high", "valid_replicates"],
+    ),
+    "longitudinal_sequence_by_n_contrasts.csv": (
+        "longitudinal/*/judge_sequence_by_n_contrasts.csv",
+        ["model", "layout", "ecgs", "metric", "contrast"],
+        ["estimate", "ci_low", "ci_high", "valid_replicates"],
+    ),
 }
 
 
@@ -67,12 +87,24 @@ def compare(name: str, out: Path, atol: float) -> bool:
     return ok
 
 
+def compare_subset(out: Path) -> bool:
+    """The longitudinal subset drawn again, row for row against the published list."""
+    got = out / "longitudinal" / "subset.csv"
+    if not got.is_file():
+        print("[longitudinal_subset.csv] nothing reproduced yet (longitudinal/subset.csv)")
+        return True
+    ok = pd.read_csv(got).equals(pd.read_csv(EXPECTED / "longitudinal_subset.csv"))
+    print(f"[longitudinal_subset.csv] {'identical' if ok else 'DIFFERENT'}")
+    return ok
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--atol", type=float, default=0.0)
     a = ap.parse_args()
     results = [compare(name, a.out, a.atol) for name in CHECKS]  # every file is compared and reported
+    results.append(compare_subset(a.out))
     ok = all(results)
     print("ALL REPRODUCED" if ok else "SOME NUMBERS DIFFER")
     raise SystemExit(0 if ok else 1)

@@ -35,6 +35,7 @@ Longitudinal questions (several ECGs of one patient; proposed add-on):
     deepecg-bench run --model M --data DIR --questions RUN.parquet --images IMAGES --out DIR
     deepecg-bench longitudinal score --questions Q.parquet (--answers A | --floor) --name NAME --out DIR
     deepecg-bench longitudinal judge estimate|fill|score --questions Q.parquet --answers A --cache DIR [--name --out]
+    deepecg-bench longitudinal subset --data DIR --out SUBSET.csv   (the article's 660-item subset, drawn again)
 """
 
 from __future__ import annotations
@@ -463,9 +464,34 @@ def _say(payload: dict[str, Any], as_json: bool, text: str) -> None:
         print(text)
 
 
+def cmd_longitudinal_subset(args: argparse.Namespace) -> None:
+    from .longitudinal_subset import draw_subset
+
+    data = Path(args.data)
+    questions = pd.read_parquet(args.questions or data / "longitudinal" / "longitudinal_questions.parquet")
+    metadata = pd.read_csv(data / "metadata.csv", usecols=["ecg_id", "ecg_type"])
+    subset = draw_subset(questions, metadata)
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    subset.to_csv(args.out, index=False)
+    released = data / "longitudinal" / "longitudinal_subset.csv"
+    same = bool(released.is_file() and pd.read_csv(released).equals(pd.read_csv(args.out)))
+    counts = {str(k): int(v) for k, v in subset["question_type"].value_counts().items()}
+    _say(
+        {
+            "command": "longitudinal subset",
+            "items": len(subset),
+            "by_type": counts,
+            "out": args.out,
+            "equals_released_subset": same,
+        },
+        args.json,
+        f"{len(subset)} items {counts} -> {args.out}; equal to the released longitudinal_subset.csv: {same}",
+    )
+
+
 def cmd_longitudinal_judge(args: argparse.Namespace) -> None:
     from .judge.cache import JudgeCache
-    from .judge.longitudinal import fill, readers_needed, score, summarise
+    from .judge.longitudinal import fill, readers_needed, score, sequence_by_n, summarise
 
     questions = pd.read_parquet(args.questions)
     answers = _judge_answers(args.answers)
@@ -499,6 +525,10 @@ def cmd_longitudinal_judge(args: argparse.Namespace) -> None:
     items.drop(columns=["patient_id"]).to_parquet(out / "judge_items.parquet", index=False)
     summary.to_csv(out / "judge_summary.csv", index=False)
     diffs.to_csv(out / "judge_contrasts.csv", index=False)
+    seq, seq_diffs = sequence_by_n(items, questions, args.name, args.replicates)
+    if len(seq):
+        seq.to_csv(out / "judge_sequence_by_n.csv", index=False)
+        seq_diffs.to_csv(out / "judge_sequence_by_n_contrasts.csv", index=False)
     manifest = {
         "name": args.name,
         "questions": file_record(args.questions),
@@ -777,6 +807,12 @@ def build_parser() -> argparse.ArgumentParser:
     lj.add_argument("--replicates", type=int)
     lj.add_argument("--json", action="store_true", help="print one JSON object (for coding agents)")
     lj.set_defaults(func=cmd_longitudinal_judge)
+    lsb = lsub.add_parser("subset", help="draw the 660-item evaluation subset again from the released files")
+    lsb.add_argument("--data", required=True, help="the dataset folder (metadata.csv and longitudinal/)")
+    lsb.add_argument("--questions", help="another questions file (default: the release's longitudinal questions)")
+    lsb.add_argument("--out", required=True, help="CSV to write: item_id, question_type, stratum")
+    _add_json(lsb)
+    lsb.set_defaults(func=cmd_longitudinal_subset)
     return ap
 
 

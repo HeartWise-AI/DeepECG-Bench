@@ -13,6 +13,9 @@ It runs the commands of this repository, exactly as a user runs them:
   judge        deepecg-bench judge score (generative subset, offline from judge_cache/)        -> OUT/judge/<model>
   lexical      deepecg-bench lexical (generative subset)                                       -> OUT/lexical/<model>
   table        deepecg-bench table over OUT/results                                           -> OUT/main_table.md
+  longitudinal deepecg-bench longitudinal subset (the 660-item subset drawn again)   -> OUT/longitudinal/subset.csv
+               deepecg-bench longitudinal judge score per run of longitudinal/models.csv, offline from
+               longitudinal/judge_cache/ (questions from the dataset)                 -> OUT/longitudinal/<run>
 
 Then `python reproduce/check.py --out OUT` compares every number with the published ones (reproduce/expected).
 
@@ -31,7 +34,7 @@ import pandas as pd
 
 from deepecg_bench.cli import main as cli
 
-STEPS = ("classifiers", "deepecg_tok", "judge", "lexical", "table")
+STEPS = ("classifiers", "deepecg_tok", "judge", "lexical", "table", "longitudinal")
 LABELER = "heartwise/Bert_diagnosis2classification_En_Fr"
 OUTPUT_FILE = {"classifier": "predictions.parquet", "generator": "answers.parquet"}
 
@@ -58,13 +61,28 @@ def commands(
         if kind == "generator" and "lexical" in steps:
             cmds.append(["lexical", "--answers", path, *release, "--subset", subset, "--name", m,
                          "--out", str(out / "lexical" / m), "--workers", str(workers)])  # fmt: skip
+    if "longitudinal" in steps and (outputs / "longitudinal" / "models.csv").is_file():
+        cmds += longitudinal_commands(data, outputs, out)
+    return cmds
+
+
+def longitudinal_commands(data: Path, outputs: Path, out: Path) -> list[list[str]]:
+    """The subset draw, then the judge score of every longitudinal run (offline from the judge cache)."""
+    lo = outputs / "longitudinal"
+    questions = str(data / "longitudinal" / "longitudinal_questions.parquet")
+    cmds = [["longitudinal", "subset", "--data", str(data), "--out", str(out / "longitudinal" / "subset.csv")]]
+    for run in pd.read_csv(lo / "models.csv")["run"]:
+        cmds.append(["longitudinal", "judge", "score", "--questions", questions,
+                     "--answers", str(lo / "answers" / f"{run}.parquet"), "--cache", str(lo / "judge_cache"),
+                     "--name", run, "--out", str(out / "longitudinal" / run)])  # fmt: skip
     return cmds
 
 
 def _run_one(argv: list[str]) -> str:
-    print(f"== {' '.join(argv[:1] + argv[argv.index('--name') + 1 : argv.index('--name') + 2])}", flush=True)
+    name = argv[argv.index("--name") + 1] if "--name" in argv else argv[1]
+    print(f"== {argv[0]} {name}", flush=True)
     cli(argv)
-    return argv[argv.index("--name") + 1]
+    return name
 
 
 def run(

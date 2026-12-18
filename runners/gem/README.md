@@ -33,3 +33,11 @@ The pages drawn from the released waveforms show the traces at a slightly differ
 ECG, see `deepecg-bench render`), and the released waveforms are rounded to 1 uV. Greedy decoding turns these small
 input changes into different wording for 86 of the 199 answers. Where an answer starts with yes or no in both runs (30
 answers), it is the same; the other answers were not compared for meaning (the judge does that, see `deepecg-bench judge`).
+
+## Questions about several ECGs
+
+`answer_multi` answers the longitudinal questions (`deepecg-bench longitudinal pages` writes the run file and the
+stamped images; then `deepecg-bench run --questions RUN.parquet --images IMAGES`). On 32 questions of the 660-item
+longitudinal subset (8 per question type; sequences with 2, 3 and 4 ECGs; conditions A to D; separate images), with the
+inputs of the published longitudinal run (the question's stamped images and the released float32 arrays, on the server),
+the answers are identical to the published longitudinal answers for 32 of 32 questions.

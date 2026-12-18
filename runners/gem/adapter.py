@@ -8,6 +8,11 @@ new tokens, one question per call. Signal: the released waveform (250 Hz) resamp
 ``scipy.signal.resample_poly(x, 2, 1)``, leads in the order of GEM's training files (MIMIC-IV-ECG: I, II, III, aVR, aVF,
 aVL, V1-V6; GEM's loader does not reorder). Image: the page from ``deepecg-bench render``, RGBA put on white.
 
+Questions about several ECGs (``deepecg-bench longitudinal``): ``answer_multi`` writes "Image k: <image>" on one line
+per prepared image of the question (with the day stamps of conditions A and D), then the question; the images go
+through ``process_images`` together and image k is paired with the signal of ECG k (a (n, 12, 5,000) tensor), as the
+published longitudinal run; same template and decoding.
+
 The released config.json points the ECG tower to a placeholder. Download ``cpt_wfep_epoch_20.pt`` (ECG-CoCa) from the
 authors' link in the GEM README and pass it as ``ecg_tower``; the runner checks its SHA-256 and writes a copy of the
 config with that path into ``work_dir``.
@@ -142,3 +147,40 @@ class GEM:
 
     def answer(self, batch: Sequence[tuple[Question, ECGRecord]]) -> list[Answer]:
         return [self._answer_one(q, r) for q, r in batch]
+
+    def _answer_several(self, question: Question, records: Sequence[ECGRecord]) -> Answer:
+        from llava.constants import DEFAULT_IM_END_TOKEN, DEFAULT_IM_START_TOKEN, DEFAULT_IMAGE_TOKEN, IMAGE_TOKEN_INDEX
+        from llava.conversation import conv_templates
+        from llava.mm_utils import process_images, tokenizer_image_token
+
+        torch = self._torch
+        t0 = time.time()
+        paths = list(question.images) or [r.image for r in records if r.image is not None]
+        tag = (
+            DEFAULT_IM_START_TOKEN + DEFAULT_IMAGE_TOKEN + DEFAULT_IM_END_TOKEN
+            if self.model.config.mm_use_im_start_end
+            else DEFAULT_IMAGE_TOKEN
+        )
+        qs = "".join(f"Image {k}: {tag}\n" for k in range(1, len(paths) + 1)) + question.prompt
+        conv = conv_templates["llava_v1"].copy()
+        conv.append_message(conv.roles[0], qs)
+        conv.append_message(conv.roles[1], None)
+        ids = tokenizer_image_token(conv.get_prompt(), self.tok, IMAGE_TOKEN_INDEX, return_tensors="pt")
+        images = [load_page(p) for p in paths]
+        tensors = process_images(images, self.proc, self.model.config)
+        if isinstance(tensors, list):
+            tensors = [t.half().to(self.device) for t in tensors]
+        else:
+            tensors = tensors.half().to(self.device)
+        ecgs = torch.stack([torch.Tensor(signal_500hz(r.signal)).half() for r in records if r.signal is not None])
+        with torch.inference_mode():
+            out = self.model.generate(
+                ids.unsqueeze(0).to(self.device), images=tensors, image_sizes=[im.size for im in images],
+                do_sample=False, temperature=0, top_p=None, num_beams=1, max_new_tokens=MAX_NEW_TOKENS,
+                use_cache=True, ecgs=ecgs,
+            )  # fmt: skip
+        text = self.tok.batch_decode(out, skip_special_tokens=True)[0].strip()
+        return Answer(text=text, extra={"n_new_tokens": int(out.shape[-1]), "seconds": round(time.time() - t0, 2)})
+
+    def answer_multi(self, batch: Sequence[tuple[Question, Sequence[ECGRecord]]]) -> list[Answer]:
+        return [self._answer_several(q, rs) for q, rs in batch]

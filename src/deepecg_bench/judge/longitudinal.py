@@ -531,6 +531,75 @@ def summarise(items: pd.DataFrame, name: str, replicates: int | None = None) -> 
     return _summarise(items, name, replicates, measures=METRICS)
 
 
+#: groups of sequence items by number of ECGs; "3-4" pools the 3- and 4-ECG items
+SEQUENCE_GROUPS: dict[str, tuple[int, ...]] = {"2": (2,), "3": (3,), "4": (4,), "3-4": (3, 4)}
+
+
+def sequence_by_n(
+    items: pd.DataFrame, questions: pd.DataFrame, name: str, replicates: int | None = None
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Sequence scores by number of ECGs (2, 3, 4, and 3-4 together) per condition and layout, with the same
+    patient-cluster draws as ``summarise``, and the paired differences A - C, B - C and D - C on 3-4 ECGs.
+
+    The generator never shows a sequence in its true order, so every 2-ECG sequence has the answer "Image 2, Image 1":
+    without days (condition C) the 2-ECG score measures an order habit, not ECG reading. Claims about ordering without
+    days rest on the 3-4 ECG rows. ``items``: the output of ``score`` (with ``patient_id``)."""
+    from .. import metrics
+    from ..bootstrap import ClusterBootstrap, interval
+    from ..tasks import load_tasks
+
+    tasks = load_tasks()
+    boot = ClusterBootstrap(items["patient_id"], replicates or tasks["bootstrap"]["replicates"], tasks["seed"])
+    n_ecgs = questions.set_index("qa_id")["ecg_ids"].map(lambda e: len(json.loads(e)))
+    seq = items[items["question_type"] == "sequence"]
+    seq = seq.assign(n=n_ecgs.reindex(seq["qa_id"]).to_numpy())
+    rows: list[dict[str, Any]] = []
+    reps: dict[tuple[str, str, str, str], tuple[float, np.ndarray[Any, Any]]] = {}
+    for (cond, layout), g in seq.groupby(["condition", "layout"]):
+        for group, ns in SEQUENCE_GROUPS.items():
+            h = g[g["n"].isin(ns)]
+            if h.empty:
+                continue
+            weights = boot.weights(h["patient_id"])
+            for col, metric in (("exact", "exact_order"), ("concordance", "pair_order")):
+                x = h[col].to_numpy(dtype=np.float64)
+                est, rep = float(metrics.mean(x, np.ones(len(x)))), metrics.mean(x, weights)
+                reps[(str(cond), str(layout), group, metric)] = (est, rep)
+                rows.append(
+                    {
+                        "model": name,
+                        "condition": cond,
+                        "layout": layout,
+                        "ecgs": group,
+                        "metric": metric,
+                        "n": len(h),
+                        **interval(est, rep),
+                    }
+                )
+    diffs: list[dict[str, Any]] = []
+    layouts = sorted({k[1] for k in reps})
+    for layout in layouts:
+        for metric in ("exact_order", "pair_order"):
+            for a, b in (("A", "C"), ("B", "C"), ("D", "C")):
+                if (a, layout, "3-4", metric) in reps and (b, layout, "3-4", metric) in reps:
+                    (ea, ra), (eb, rb) = reps[(a, layout, "3-4", metric)], reps[(b, layout, "3-4", metric)]
+                    diffs.append(
+                        {
+                            "model": name,
+                            "layout": layout,
+                            "ecgs": "3-4",
+                            "metric": metric,
+                            "contrast": f"{a} - {b}",
+                            **interval(ea - eb, ra - rb),
+                        }
+                    )
+    stats = ["estimate", "ci_low", "ci_high", "valid_replicates"]
+    return (
+        pd.DataFrame(rows, columns=["model", "condition", "layout", "ecgs", "metric", "n", *stats]),
+        pd.DataFrame(diffs, columns=["model", "layout", "ecgs", "metric", "contrast", *stats]),
+    )
+
+
 def kinds_of(ref_json: Iterable[str]) -> pd.Series:
     """Reference ST kinds of new-ST-pattern items (for reports)."""
     return pd.Series(["+".join(sorted(_st_kinds(json.loads(r)))) for r in ref_json]).value_counts()

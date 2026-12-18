@@ -5,6 +5,10 @@ with the system message "You are an expert cardiologist." (the card uses "You ar
 and a user turn with the question text followed by the page image; greedy decoding, at most 1,024 new tokens, one
 question per call. Image: the page from ``deepecg-bench render`` (1,250 x 625), RGBA put on white.
 
+Questions about several ECGs (``deepecg-bench longitudinal``): ``answer_multi`` gives the question text, then the
+question's prepared images in order (Image 1 to n, with the day stamps of conditions A and D, or one side-by-side
+image), as the published longitudinal run; same system message and decoding.
+
 The weights are gated on Hugging Face: accept Google's Health AI Developer Foundations terms on the model page and log
 in (``huggingface-cli login``) before the first run.
 
@@ -60,18 +64,17 @@ class MedGemma4B:
         ).eval()
 
     def _answer_one(self, question: Question, record: ECGRecord) -> Answer:
-        torch = self._torch
         assert record.image is not None
+        return self._generate(question.prompt, [record.image])
+
+    def _generate(self, prompt: str, images: Sequence[str | Path]) -> Answer:
+        torch = self._torch
         t0 = time.time()
+        content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
+        content += [{"type": "image", "image": load_page(p)} for p in images]
         msgs = [
             {"role": "system", "content": [{"type": "text", "text": SYSTEM}]},
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": question.prompt},
-                    {"type": "image", "image": load_page(record.image)},
-                ],
-            },
+            {"role": "user", "content": content},
         ]
         inp = self.proc.apply_chat_template(
             msgs, add_generation_prompt=True, tokenize=True, return_dict=True, return_tensors="pt"
@@ -85,3 +88,11 @@ class MedGemma4B:
 
     def answer(self, batch: Sequence[tuple[Question, ECGRecord]]) -> list[Answer]:
         return [self._answer_one(q, r) for q, r in batch]
+
+    def answer_multi(self, batch: Sequence[tuple[Question, Sequence[ECGRecord]]]) -> list[Answer]:
+        """Several ECGs: the question's prepared images (else the plain pages), in order, after the question text."""
+        out = []
+        for q, records in batch:
+            images = list(q.images) or [r.image for r in records if r.image is not None]
+            out.append(self._generate(q.prompt, images))
+        return out
